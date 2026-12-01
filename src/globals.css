@@ -1,0 +1,117 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --font-sans: 'IBM Plex Sans', 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system,
+    sans-serif;
+  --font-mono: 'IBM Plex Mono', 'JetBrains Mono', 'Cascadia Code', ui-monospace, SFMono-Regular,
+    Menlo, monospace;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    font-family: var(--font-sans);
+  }
+
+  code,
+  pre,
+  kbd,
+  .font-mono {
+    font-family: var(--font-mono);
+  }
+}
+
+/* Minimal scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(115, 115, 115, 0.25);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(115, 115, 115, 0.45);
+}
+
+/* React Flow crisp transitions & deterministic stacking order for groups vs children */
+.react-flow__node {
+  transition: opacity 0.15s ease;
+}
+
+.react-flow__node-groupNode {
+  z-index: 0 !important;
+}
+
+.react-flow__edges {
+  z-index: 4 !important;
+}
+
+.react-flow__edgelabel-renderer {
+  z-index: 5 !important;
+}
+
+.react-flow__node-techNode {
+  z-index: 10 !important;
+}
+
+.react-flow__node-techNode.selected {
+  z-index: 20 !important;
+}
+
+.react-flow__node-flowchartNode {
+  z-index: 10 !important;
+}
+
+.react-flow__node-flowchartNode.selected {
+  z-index: 20 !important;
+}
+
+.react-flow__edge-path {
+  transition: stroke 0.15s ease, stroke-width 0.15s ease, opacity 0.15s ease;
+}
+
+.react-flow__handle {
+  transition: transform 0.12s ease, background-color 0.12s ease, opacity 0.12s ease;
+}
+
+/* Hide animated SVG particles when capturing static base layer for GIF export */
+.schemal-hide-particles .schemal-flow-particle {
+  display: none !important;
+}
+
+.schemal-exporting .react-flow__controls,
+.schemal-exporting .react-flow__minimap,
+.schemal-exporting .react-flow__panel,
+.schemal-exporting .schemal-hud {
+  display: none !important;
+}
+
+/* Locked pan mode: prevent accidental element drags/clicks and pan smoothly anywhere */
+[data-canvas-locked="true"] .react-flow__node,
+[data-canvas-locked="true"] .react-flow__edge,
+[data-canvas-locked="true"] .react-flow__handle {
+  pointer-events: none !important;
+}
+
+[data-canvas-locked="true"] .react-flow__pane {
+  cursor: grab !important;
+}
+
+[data-canvas-locked="true"] .react-flow__pane:active {
+  cursor: grabbing !important;
+}
