@@ -292,6 +292,7 @@ export async function exportAnimatedGif(options: {
   viewportElement: HTMLElement;
   bounds: Rect;
   captureMode?: ExportCaptureMode;
+  nodes?: AppNode[];
   edges: AppEdge[];
   backgroundColor: string;
   filename: string;
@@ -304,6 +305,7 @@ export async function exportAnimatedGif(options: {
     viewportElement,
     bounds,
     captureMode = 'full',
+    nodes = [],
     edges,
     backgroundColor,
     filename,
@@ -347,8 +349,13 @@ export async function exportAnimatedGif(options: {
       pathNodes.forEach((pathEl) => {
         const edgeId = pathEl.getAttribute('data-edge-id');
         if (!edgeId) return;
-        const length = pathEl.getTotalLength();
-        if (length <= 0) return;
+        let length = 0;
+        try {
+          length = pathEl.getTotalLength();
+        } catch {
+          return;
+        }
+        if (!Number.isFinite(length) || length <= 0) return;
 
         sampledEdges.push({
           edgeId,
@@ -381,8 +388,13 @@ export async function exportAnimatedGif(options: {
         const edgeId = pathEl.getAttribute('data-edge-id');
         if (!edgeId) return;
         const ctm = pathEl.getScreenCTM();
-        const length = pathEl.getTotalLength();
-        if (!ctm || length <= 0) return;
+        let length = 0;
+        try {
+          length = pathEl.getTotalLength();
+        } catch {
+          return;
+        }
+        if (!ctm || !Number.isFinite(length) || length <= 0) return;
 
         sampledEdges.push({
           edgeId,
@@ -400,11 +412,16 @@ export async function exportAnimatedGif(options: {
       });
     }
 
+    if (baseCanvas.width <= 0 || baseCanvas.height <= 0) {
+      throw new Error('El área de exportación resultó vacía.');
+    }
+
     onProgress?.(22);
 
     const width = baseCanvas.width;
     const height = baseCanvas.height;
     const edgeMap = new Map(edges.map((e) => [e.id, e]));
+    const nodeMap = new Map(nodes.map((n) => [n.id, n]));
 
     const frameCanvas = document.createElement('canvas');
     frameCanvas.width = width;
@@ -459,9 +476,16 @@ export async function exportAnimatedGif(options: {
         const dir = edge?.data?.direction ?? 'forward';
         if (dir === 'none') continue;
 
-        const cycles = getCyclesForSpeed(edge?.data?.speed);
-        const primaryColor = edge?.data?.color ?? '#6366f1';
-        const returnColor = edge?.data?.returnColor ?? '#22d3ee';
+        const srcNode = edge ? nodeMap.get(edge.source) : undefined;
+        const tgtNode = edge ? nodeMap.get(edge.target) : undefined;
+        const srcHealth = srcNode?.type === 'techNode' ? srcNode.data.health : 'healthy';
+        const tgtHealth = tgtNode?.type === 'techNode' ? tgtNode.data.health : 'healthy';
+        if (srcHealth === 'down' || tgtHealth === 'down') continue;
+        const isDegraded = srcHealth === 'warning' || tgtHealth === 'warning';
+
+        const cycles = getCyclesForSpeed(isDegraded ? 'slow' : edge?.data?.speed);
+        const primaryColor = isDegraded ? '#d97706' : edge?.data?.color ?? '#2563eb';
+        const returnColor = isDegraded ? '#fbbf24' : edge?.data?.returnColor ?? '#525252';
         const radius = Math.max(3, 4.2 * particleScale);
 
         for (const offset of particleOffsets) {

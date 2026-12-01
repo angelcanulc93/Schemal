@@ -1,7 +1,8 @@
-import { useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { Check, Copy, Download, FileUp, FolderOpen, Plus, Trash2, X } from 'lucide-react';
 import type { ArchProject } from '../../types/architecture';
 import { parseAnyJsonToProject } from '../../utils/blueprint';
+import { triggerDownload } from '../../utils/exportDiagram';
 import {
   serializeProjectsBackupJson,
   tryParseProjectsBackupJson,
@@ -12,12 +13,12 @@ interface ProjectsModalProps {
   onClose: () => void;
   projects: ArchProject[];
   activeProjectId: string;
-  onSelectProject: (id: string) => void;
-  onCreateBlank: () => void;
-  onDuplicateProject: (project: ArchProject) => void;
-  onDeleteProject: (id: string) => void;
-  onImportProject: (project: ArchProject) => void;
-  onImportBackup: (projects: ArchProject[]) => void;
+  onSelectProject: (id: string) => void | Promise<void>;
+  onCreateBlank: () => void | Promise<void>;
+  onDuplicateProject: (project: ArchProject) => void | Promise<void>;
+  onDeleteProject: (id: string) => void | Promise<void>;
+  onImportProject: (project: ArchProject) => void | Promise<void>;
+  onImportBackup: (projects: ArchProject[]) => void | Promise<void>;
 }
 
 export function ProjectsModal({
@@ -35,17 +36,29 @@ export function ProjectsModal({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (!open) {
+      setImportError(null);
+      return;
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose, open]);
+
   if (!open) return null;
 
   const handleDownloadBackup = () => {
-    const json = serializeProjectsBackupJson(projects);
-    const blob = new Blob([json], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `schemal-respaldo-${new Date().toISOString().slice(0, 10)}.json`;
-    link.click();
-    URL.revokeObjectURL(url);
+    setImportError(null);
+    try {
+      const json = serializeProjectsBackupJson(projects);
+      const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+      triggerDownload(blob, `schemal-respaldo-${new Date().toISOString().slice(0, 10)}.json`);
+    } catch (err) {
+      setImportError(err instanceof Error ? err.message : 'No se pudo generar el respaldo JSON.');
+    }
   };
 
   const handleFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -56,10 +69,10 @@ export function ProjectsModal({
       const text = await file.text();
       const backupList = tryParseProjectsBackupJson(text);
       if (backupList) {
-        onImportBackup(backupList);
+        await onImportBackup(backupList);
       } else {
         const parsed = parseAnyJsonToProject(text);
-        onImportProject(parsed);
+        await onImportProject(parsed);
       }
       onClose();
     } catch (err) {
@@ -70,9 +83,14 @@ export function ProjectsModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-950/50 p-4">
-      <div className="w-full max-w-2xl rounded-md border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 shadow-sm overflow-hidden">
-        <div className="flex items-center justify-between border-b border-neutral-200 dark:border-neutral-800 px-5 py-4">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-950/50 p-4"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="flex max-h-[90vh] w-full max-w-2xl flex-col rounded-md border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 shadow-sm overflow-hidden">
+        <div className="flex shrink-0 items-center justify-between border-b border-neutral-200 dark:border-neutral-800 px-5 py-4">
           <div>
             <h3 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
               Proyectos Guardados (IndexedDB)
@@ -84,18 +102,19 @@ export function ProjectsModal({
           <button
             type="button"
             onClick={onClose}
+            aria-label="Cerrar proyectos"
             className="rounded p-1.5 text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="p-5 space-y-4">
+        <div className="overflow-y-auto p-5 space-y-4">
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => {
-                onCreateBlank();
+                void onCreateBlank();
                 onClose();
               }}
               className="inline-flex items-center gap-1.5 rounded bg-blue-600 px-3 py-2 text-xs font-medium text-white hover:bg-blue-700"
@@ -151,7 +170,7 @@ export function ProjectsModal({
                   <button
                     type="button"
                     onClick={() => {
-                      onSelectProject(proj.id);
+                      void onSelectProject(proj.id);
                       onClose();
                     }}
                     className="flex flex-1 items-center gap-3 text-left min-w-0"
@@ -164,7 +183,7 @@ export function ProjectsModal({
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
                         <span className="truncate text-xs font-semibold text-neutral-900 dark:text-neutral-100">
-                          {proj.name}
+                          {proj.name.trim() || 'Sin título'}
                         </span>
                         {isActive && (
                           <Check className="h-3.5 w-3.5 shrink-0 text-blue-600 dark:text-blue-400" />
@@ -184,7 +203,10 @@ export function ProjectsModal({
                     <button
                       type="button"
                       title="Duplicar proyecto"
-                      onClick={() => onDuplicateProject(proj)}
+                      aria-label="Duplicar proyecto"
+                      onClick={() => {
+                        void onDuplicateProject(proj);
+                      }}
                       className="rounded p-1.5 text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-700 dark:hover:text-neutral-200"
                     >
                       <Copy className="h-3.5 w-3.5" />
@@ -193,7 +215,10 @@ export function ProjectsModal({
                       <button
                         type="button"
                         title="Eliminar proyecto"
-                        onClick={() => onDeleteProject(proj.id)}
+                        aria-label="Eliminar proyecto"
+                        onClick={() => {
+                          void onDeleteProject(proj.id);
+                        }}
                         className="rounded p-1.5 text-neutral-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 hover:text-rose-500"
                       >
                         <Trash2 className="h-3.5 w-3.5" />

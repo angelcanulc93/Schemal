@@ -1,5 +1,5 @@
 import type { Rect } from '@xyflow/react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Check,
   Code2,
@@ -52,9 +52,22 @@ export function ExportModal({
   const [captureMode, setCaptureMode] = useState<ExportCaptureMode>('full');
 
   const mermaidCode = useMemo(
-    () => generateMermaidCode(project.nodes, project.edges),
-    [project.nodes, project.edges]
+    () => (open ? generateMermaidCode(project.nodes, project.edges) : ''),
+    [open, project.nodes, project.edges]
   );
+
+  useEffect(() => {
+    if (!open) {
+      setErrorMsg(null);
+      setSuccessMsg(null);
+      return;
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && busyFormat === null) onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [busyFormat, onClose, open]);
 
   if (!open) return null;
 
@@ -136,6 +149,7 @@ export function ExportModal({
       await exportAnimatedGif({
         ...targets,
         captureMode,
+        nodes: project.nodes,
         edges: project.edges,
         backgroundColor: bgColor,
         filename,
@@ -200,7 +214,12 @@ export function ExportModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-950/50 p-4">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-950/50 p-4"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && busyFormat === null) onClose();
+      }}
+    >
       <div className="flex max-h-[90vh] w-full max-w-xl flex-col rounded-md border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 shadow-sm overflow-hidden">
         <div className="flex shrink-0 items-center justify-between border-b border-neutral-200 dark:border-neutral-800 px-5 py-4">
           <div>

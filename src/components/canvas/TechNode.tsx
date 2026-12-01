@@ -34,7 +34,7 @@ export const TechNode = memo(function TechNode({ data, selected }: NodeProps<Tec
             iconKind={data.iconKind}
             iconKey={data.iconKey}
             color={accent}
-            className="h-4.5 w-4.5"
+            className="h-[18px] w-[18px]"
           />
         </div>
 

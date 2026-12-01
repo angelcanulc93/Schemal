@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 import {
   Check,
   Code2,
@@ -32,7 +32,7 @@ interface ShareBlueprintModalProps {
   open: boolean;
   onClose: () => void;
   project: ArchProject;
-  onBuildProject: (newProject: ArchProject) => void;
+  onBuildProject: (newProject: ArchProject) => void | Promise<void>;
 }
 
 const SAMPLE_MONOREPO_FILES: SolutionFileInput[] = [
@@ -149,21 +149,30 @@ export function ShareBlueprintModal({
   const folderInputRef = useRef<HTMLInputElement | null>(null);
   const jsonFileInputRef = useRef<HTMLInputElement | null>(null);
 
+  const hasShareableNodes = useMemo(
+    () => project.nodes.some((n) => n.type !== 'groupNode'),
+    [project.nodes]
+  );
+
   const shareBlueprintJson = useMemo(
-    () => JSON.stringify(projectToBlueprint(project), null, 2),
-    [project]
+    () => (open ? JSON.stringify(projectToBlueprint(project), null, 2) : ''),
+    [open, project]
   );
 
   const shareUrl = useMemo(() => {
+    if (!open || !hasShareableNodes) return '';
     try {
       const token = encodeBlueprintToShareToken(project);
       return `${window.location.origin}${window.location.pathname}#share=${token}`;
     } catch {
       return '';
     }
-  }, [project]);
+  }, [hasShareableNodes, open, project]);
 
   const previewSummary = useMemo(() => {
+    if (!open || tab !== 'json') {
+      return { valid: false as const, error: '' };
+    }
     try {
       const built = parseAnyJsonToProject(jsonInput);
       return {
@@ -179,7 +188,21 @@ export function ShareBlueprintModal({
         error: err instanceof Error ? err.message : 'JSON inválido',
       };
     }
-  }, [jsonInput]);
+  }, [jsonInput, open, tab]);
+
+  useEffect(() => {
+    if (!open) {
+      setErrorMsg(null);
+      setCopiedKey(null);
+      setIsDraggingFiles(false);
+      return;
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose, open]);
 
   if (!open) return null;
 
@@ -224,18 +247,23 @@ export function ShareBlueprintModal({
     }
   };
 
-  const handleBuildFromSolution = () => {
+  const handleBuildFromSolution = async () => {
     if (!solutionAnalysis) return;
-    const built = buildProjectFromBlueprint(solutionAnalysis.blueprint);
-    onBuildProject(built);
-    onClose();
+    setErrorMsg(null);
+    try {
+      const built = buildProjectFromBlueprint(solutionAnalysis.blueprint);
+      await onBuildProject(built);
+      onClose();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'No se pudo armar la arquitectura.');
+    }
   };
 
-  const handleBuildFromJson = () => {
+  const handleBuildFromJson = async () => {
     setErrorMsg(null);
     try {
       const built = parseAnyJsonToProject(jsonInput);
-      onBuildProject(built);
+      await onBuildProject(built);
       onClose();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'No se pudo armar el diagrama.');
@@ -257,9 +285,28 @@ export function ShareBlueprintModal({
   };
 
   const handleCopy = async (text: string, key: 'json' | 'link') => {
-    await navigator.clipboard.writeText(text);
-    setCopiedKey(key);
-    setTimeout(() => setCopiedKey(null), 1800);
+    setErrorMsg(null);
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedKey(key);
+      setTimeout(() => setCopiedKey((prev) => (prev === key ? null : prev)), 1800);
+    } catch (err) {
+      console.warn('Fallo en navigator.clipboard; usando respaldo:', err);
+      const area = document.createElement('textarea');
+      area.value = text;
+      area.style.position = 'fixed';
+      area.style.opacity = '0';
+      document.body.appendChild(area);
+      area.select();
+      const copied = document.execCommand('copy');
+      document.body.removeChild(area);
+      if (copied) {
+        setCopiedKey(key);
+        setTimeout(() => setCopiedKey((prev) => (prev === key ? null : prev)), 1800);
+      } else {
+        setErrorMsg('No se pudo copiar al portapapeles en este navegador.');
+      }
+    }
   };
 
   const slug =
@@ -269,9 +316,14 @@ export function ShareBlueprintModal({
       .replace(/^-|-$/g, '') || 'arquitectura';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-950/50 p-4">
-      <div className="w-full max-w-2xl rounded-md border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 shadow-sm overflow-hidden">
-        <div className="flex items-center justify-between border-b border-neutral-200 dark:border-neutral-800 px-5 py-4">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-950/50 p-4"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="flex max-h-[90vh] w-full max-w-2xl flex-col rounded-md border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 shadow-sm overflow-hidden">
+        <div className="flex shrink-0 items-center justify-between border-b border-neutral-200 dark:border-neutral-800 px-5 py-4">
           <div className="flex items-center gap-2.5">
             <Share2 className="h-4 w-4 text-neutral-500 dark:text-neutral-400" />
             <div>
@@ -287,6 +339,7 @@ export function ShareBlueprintModal({
           <button
             type="button"
             onClick={onClose}
+            aria-label="Cerrar modal"
             className="rounded p-1.5 text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800"
           >
             <X className="h-4 w-4" />
@@ -294,7 +347,7 @@ export function ShareBlueprintModal({
         </div>
 
         {/* Tabs */}
-        <div className="flex border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900/40 px-5 gap-4">
+        <div className="flex shrink-0 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900/40 px-5 gap-4 overflow-x-auto">
           <button
             type="button"
             onClick={() => {
@@ -342,6 +395,7 @@ export function ShareBlueprintModal({
           </button>
         </div>
 
+        <div className="overflow-y-auto">
         {tab === 'solution' && (
           <div className="p-5 space-y-4">
             <div
@@ -416,8 +470,9 @@ export function ShareBlueprintModal({
                 multiple
                 accept=".json,.yml,.yaml,.txt,.toml,.mod,.xml,.csproj,.config,.gradle,.kts,Gemfile"
                 onChange={(e) => {
-                  if (e.target.files?.length) processUploadedFileList(e.target.files);
+                  const files = e.target.files ? Array.from(e.target.files) : [];
                   e.target.value = '';
+                  if (files.length > 0) void processUploadedFileList(files);
                 }}
                 className="hidden"
               />
@@ -428,8 +483,9 @@ export function ShareBlueprintModal({
                 // @ts-expect-error webkitdirectory is supported in Chromium/Firefox/Safari browsers
                 webkitdirectory=""
                 onChange={(e) => {
-                  if (e.target.files?.length) processUploadedFileList(e.target.files);
+                  const files = e.target.files ? Array.from(e.target.files) : [];
                   e.target.value = '';
+                  if (files.length > 0) void processUploadedFileList(files);
                 }}
                 className="hidden"
               />
@@ -485,7 +541,10 @@ export function ShareBlueprintModal({
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={() => setJsonInput(SAMPLE_BLUEPRINT_JSON)}
+                  onClick={() => {
+                    setJsonInput(SAMPLE_BLUEPRINT_JSON);
+                    setErrorMsg(null);
+                  }}
                   className="rounded border border-neutral-200 dark:border-neutral-800 px-2 py-1 text-[11px] font-medium text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800"
                 >
                   Cargar ejemplo
@@ -583,6 +642,11 @@ export function ShareBlueprintModal({
                 type="text"
                 readOnly
                 value={shareUrl}
+                placeholder={
+                  hasShareableNodes
+                    ? ''
+                    : 'Agrega al menos un componente al diagrama para generar un enlace compartible'
+                }
                 onFocus={(e) => e.target.select()}
                 className="w-full rounded border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 px-2.5 py-1.5 font-mono text-[11px] text-neutral-600 dark:text-neutral-300 focus:outline-none"
               />
@@ -615,8 +679,17 @@ export function ShareBlueprintModal({
                   <button
                     type="button"
                     onClick={() => {
-                      const blob = new Blob([shareBlueprintJson], { type: 'application/json' });
-                      triggerDownload(blob, `${slug}.blueprint.json`);
+                      setErrorMsg(null);
+                      try {
+                        const blob = new Blob([shareBlueprintJson], {
+                          type: 'application/json;charset=utf-8',
+                        });
+                        triggerDownload(blob, `${slug}.blueprint.json`);
+                      } catch (err) {
+                        setErrorMsg(
+                          err instanceof Error ? err.message : 'No se pudo descargar el blueprint.'
+                        );
+                      }
                     }}
                     className="inline-flex items-center gap-1 rounded bg-blue-600 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-blue-700"
                   >
@@ -629,9 +702,16 @@ export function ShareBlueprintModal({
               <pre className="max-h-56 overflow-auto rounded border border-neutral-200 dark:border-neutral-800 bg-neutral-950 p-3 font-mono text-[11px] text-neutral-200 leading-relaxed">
                 {shareBlueprintJson}
               </pre>
+
+              {errorMsg && (
+                <div className="rounded border border-rose-500/40 bg-rose-50 dark:bg-rose-950/30 px-3 py-2 text-xs text-rose-600 dark:text-rose-400">
+                  {errorMsg}
+                </div>
+              )}
             </div>
           </div>
         )}
+        </div>
       </div>
     </div>
   );

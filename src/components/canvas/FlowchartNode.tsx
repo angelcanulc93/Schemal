@@ -1,5 +1,5 @@
-import { memo } from 'react';
-import { Handle, Position, type NodeProps } from '@xyflow/react';
+import { memo, useEffect } from 'react';
+import { Handle, Position, useUpdateNodeInternals, type NodeProps } from '@xyflow/react';
 import type { FlowchartFlowNode, FlowchartShape } from '../../types/architecture';
 
 export const FLOWCHART_SHAPES: Array<{ id: FlowchartShape; label: string }> = [
@@ -14,12 +14,18 @@ export const FLOWCHART_SHAPES: Array<{ id: FlowchartShape; label: string }> = [
 ];
 
 export const FlowchartNode = memo(function FlowchartNode({
+  id,
   data,
   selected,
 }: NodeProps<FlowchartFlowNode>) {
+  const updateNodeInternals = useUpdateNodeInternals();
   const shape = data.shape ?? 'process';
   const accent = data.color || '#2563eb';
   const strokeColor = selected ? '#2563eb' : accent;
+
+  useEffect(() => {
+    updateNodeInternals(id);
+  }, [id, shape, updateNodeInternals]);
 
   const handleClass =
     'nodrag nopan !h-3 !w-3 !rounded-full !border !border-neutral-400 dark:!border-neutral-500 !bg-white dark:!bg-neutral-900 group-hover:!border-blue-600 hover:!bg-blue-600 hover:!border-blue-600 hover:!scale-125 after:content-[""] after:absolute after:-inset-2';

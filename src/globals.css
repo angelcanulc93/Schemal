@@ -104,7 +104,9 @@
 /* Locked pan mode: prevent accidental element drags/clicks and pan smoothly anywhere */
 [data-canvas-locked="true"] .react-flow__node,
 [data-canvas-locked="true"] .react-flow__edge,
-[data-canvas-locked="true"] .react-flow__handle {
+[data-canvas-locked="true"] .react-flow__handle,
+[data-canvas-locked="true"] .react-flow__edgelabel-renderer,
+[data-canvas-locked="true"] .react-flow__edgelabel-renderer * {
   pointer-events: none !important;
 }
 

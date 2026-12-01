@@ -1,19 +1,27 @@
 import { memo } from 'react';
-import { NodeResizer, type NodeProps } from '@xyflow/react';
+import { Handle, NodeResizer, Position, type NodeProps } from '@xyflow/react';
 import { Layers } from 'lucide-react';
 import type { GroupFlowNode } from '../../types/architecture';
 
 export const GroupNode = memo(function GroupNode({ data, selected }: NodeProps<GroupFlowNode>) {
   const accent = data.color || '#2563eb';
+  const handleClass = `nodrag nopan !h-3 !w-3 !rounded-full !border !border-neutral-400 dark:!border-neutral-500 !bg-white dark:!bg-neutral-900 hover:!bg-blue-600 hover:!border-blue-600 hover:!scale-125 after:content-[""] after:absolute after:-inset-2 transition-opacity ${
+    selected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+  }`;
 
   return (
     <div
-      className={`relative h-full w-full rounded-lg border border-dashed transition-colors duration-150 ${
+      className={`group relative h-full w-full rounded-lg border border-dashed transition-colors duration-150 ${
         selected
           ? 'border-blue-600 dark:border-blue-500 bg-blue-500/[0.03]'
           : 'border-neutral-300 dark:border-neutral-700 bg-neutral-100/50 dark:bg-neutral-900/40'
       }`}
     >
+      <Handle id="top" type="source" position={Position.Top} className={handleClass} />
+      <Handle id="right" type="source" position={Position.Right} className={handleClass} />
+      <Handle id="bottom" type="source" position={Position.Bottom} className={handleClass} />
+      <Handle id="left" type="source" position={Position.Left} className={handleClass} />
+
       <NodeResizer
         isVisible={selected}
         minWidth={260}

@@ -268,7 +268,7 @@ export function resolveCatalogMatch(techQuery: string): CatalogItem | null {
  * Builds a complete Schemal ArchProject from a lightweight, human-readable Blueprint JSON.
  */
 export function buildProjectFromBlueprint(blueprint: ArchitectureBlueprint): ArchProject {
-  if (!Array.isArray(blueprint.apps) || blueprint.apps.length === 0) {
+  if (!blueprint || typeof blueprint !== 'object' || !Array.isArray(blueprint.apps) || blueprint.apps.length === 0) {
     throw new Error('El JSON debe incluir un arreglo "apps" con al menos una aplicación.');
   }
 
@@ -306,7 +306,7 @@ export function buildProjectFromBlueprint(blueprint: ArchitectureBlueprint): Arc
         id: app.id,
         type: 'flowchartNode',
         position: { x: 0, y: 0 },
-        ...(hasParent ? { parentId: app.zone, extent: 'parent' as const } : {}),
+        ...(hasParent ? { parentId: app.zone } : {}),
         data: {
           label: app.label || match.defaultLabel || app.id,
           subtitle: app.subtitle || match.defaultSubtitle,
@@ -322,7 +322,7 @@ export function buildProjectFromBlueprint(blueprint: ArchitectureBlueprint): Arc
         id: app.id,
         type: 'techNode',
         position: { x: 0, y: 0 },
-        ...(hasParent ? { parentId: app.zone, extent: 'parent' as const } : {}),
+        ...(hasParent ? { parentId: app.zone } : {}),
         data: {
           label: app.label || match?.defaultLabel || app.id,
           subtitle: app.subtitle || match?.defaultSubtitle || app.tech,
@@ -525,7 +525,7 @@ export function encodeBlueprintToShareToken(project: ArchProject): string {
 }
 
 export function decodeShareTokenToProject(token: string): ArchProject {
-  const base64 = token.replace(/-/g, '+').replace(/_/g, '/');
+  const base64 = token.trim().replace(/-/g, '+').replace(/_/g, '/');
   const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
   const binary = atob(padded);
   const bytes = new Uint8Array(binary.length);

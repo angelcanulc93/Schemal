@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Plus, X } from 'lucide-react';
 import { MODULE_CATEGORIES } from '../../data/catalog';
 import type { CatalogItem, ModuleCategory } from '../../types/architecture';
@@ -20,6 +20,15 @@ export function CustomNodeModal({ open, onClose, onCreate }: CustomNodeModalProp
   const [iconKey, setIconKey] = useState<string>('server');
   const [color, setColor] = useState('#2563eb');
 
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose, open]);
+
   if (!open) return null;
 
   const handleSubmit = (e: FormEvent) => {
@@ -37,16 +46,24 @@ export function CustomNodeModal({ open, onClose, onCreate }: CustomNodeModalProp
       nodeType: category === 'containers' ? 'groupNode' : 'techNode',
       defaultPort: port.trim() || undefined,
     });
+    setLabel('Servicio Custom');
+    setSubtitle('Microservicio / Módulo');
+    setPort('');
     onClose();
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-950/50 p-4">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-950/50 p-4"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
       <form
         onSubmit={handleSubmit}
-        className="w-full max-w-md rounded-md border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 shadow-sm overflow-hidden"
+        className="flex max-h-[90vh] w-full max-w-md flex-col rounded-md border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 shadow-sm overflow-hidden"
       >
-        <div className="flex items-center justify-between border-b border-neutral-200 dark:border-neutral-800 px-5 py-4">
+        <div className="flex shrink-0 items-center justify-between border-b border-neutral-200 dark:border-neutral-800 px-5 py-4">
           <div className="flex items-center gap-2">
             <Plus className="h-4 w-4 text-neutral-500" />
             <h3 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
@@ -56,13 +73,14 @@ export function CustomNodeModal({ open, onClose, onCreate }: CustomNodeModalProp
           <button
             type="button"
             onClick={onClose}
+            aria-label="Cerrar modal"
             className="rounded p-1.5 text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="p-5 space-y-4">
+        <div className="overflow-y-auto p-5 space-y-4">
           <div className="grid grid-cols-3 gap-2">
             <div className="col-span-2">
               <label className="mb-1 block text-[11px] font-medium text-neutral-500 dark:text-neutral-400">

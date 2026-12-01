@@ -842,30 +842,46 @@ export function analyzeSolutionFiles(files: SolutionFileInput[]): SolutionAnalys
 
   for (const file of validFiles) {
     const base = (file.relativePath || file.name).replace(/\\/g, '/').split('/').pop()!.toLowerCase();
-    analyzedFiles.push(file.relativePath || file.name);
 
-    if (base === 'package.json') {
-      services.push(...analyzePackageJson(file));
-    } else if (base === 'requirements.txt' || base === 'pyproject.toml') {
-      services.push(...analyzePythonManifest(file));
-    } else if (base === 'go.mod') {
-      services.push(...analyzeGoMod(file));
-    } else if (base === 'pom.xml' || base === 'build.gradle' || base === 'build.gradle.kts') {
-      services.push(...analyzePomXml(file));
-    } else if (base.endsWith('.csproj') || base === 'packages.config' || base === 'appsettings.json') {
-      services.push(...analyzeDotNetFile(file));
-    } else if (base === 'composer.json') {
-      services.push(...analyzeComposerJson(file));
-    } else if (base === 'gemfile') {
-      services.push(...analyzeGemfile(file));
-    } else if (
-      base === 'docker-compose.yml' ||
-      base === 'docker-compose.yaml' ||
-      base === 'compose.yml' ||
-      base === 'compose.yaml'
-    ) {
-      composeServices.push(...parseDockerCompose(file.content).services);
+    try {
+      if (base === 'package.json') {
+        services.push(...analyzePackageJson(file));
+      } else if (base === 'requirements.txt' || base === 'pyproject.toml') {
+        services.push(...analyzePythonManifest(file));
+      } else if (base === 'go.mod') {
+        services.push(...analyzeGoMod(file));
+      } else if (base === 'pom.xml' || base === 'build.gradle' || base === 'build.gradle.kts') {
+        services.push(...analyzePomXml(file));
+      } else if (base.endsWith('.csproj') || base === 'packages.config' || base === 'appsettings.json') {
+        services.push(...analyzeDotNetFile(file));
+      } else if (base === 'composer.json') {
+        services.push(...analyzeComposerJson(file));
+      } else if (base === 'gemfile') {
+        services.push(...analyzeGemfile(file));
+      } else if (
+        base === 'docker-compose.yml' ||
+        base === 'docker-compose.yaml' ||
+        base === 'compose.yml' ||
+        base === 'compose.yaml'
+      ) {
+        composeServices.push(...parseDockerCompose(file.content).services);
+      }
+      analyzedFiles.push(file.relativePath || file.name);
+    } catch (err) {
+      console.warn(`No se pudo analizar ${file.relativePath || file.name}; omitiendo.`, err);
     }
+  }
+
+  // Deduplicate service IDs when multiple subfolders share the same name
+  const usedServiceIds = new Set<string>();
+  for (const svc of services) {
+    let uniqueId = svc.id;
+    let suffix = 2;
+    while (usedServiceIds.has(uniqueId)) {
+      uniqueId = `${svc.id}_${suffix++}`;
+    }
+    svc.id = uniqueId;
+    usedServiceIds.add(uniqueId);
   }
 
   const apps: BlueprintApp[] = [];

@@ -1,4 +1,4 @@
-import { memo, useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   BaseEdge,
   EdgeLabelRenderer,
@@ -36,10 +36,9 @@ function handlesEqual(a: SegmentMidpoint[], b: SegmentMidpoint[]): boolean {
   return true;
 }
 
-function getDurationSeconds(speed: FlowSpeed | undefined, multiplier = 1): string {
+function getDurationValue(speed: FlowSpeed | undefined, multiplier = 1): number {
   const base = speed === 'fast' ? 1.15 : speed === 'slow' ? 3.2 : 2.0;
-  const adjusted = Math.max(0.45, base / Math.max(0.25, multiplier));
-  return `${adjusted.toFixed(2)}s`;
+  return Math.max(0.45, base / Math.max(0.25, multiplier));
 }
 
 export const AnimatedFlowEdge = memo(function AnimatedFlowEdge({
@@ -53,15 +52,29 @@ export const AnimatedFlowEdge = memo(function AnimatedFlowEdge({
   sourcePosition,
   targetPosition,
   data,
+  style,
   selected,
 }: EdgeProps<AppEdge>) {
   const nodes = useNodes<AppNode>();
   const { screenToFlowPosition } = useReactFlow();
-  const { previewWaypoints, beginEdgeHistory, commitEdgeHistory, removeWaypoint } =
-    useEdgeEditing();
+  const {
+    previewWaypoints,
+    beginEdgeHistory,
+    commitEdgeHistory,
+    removeWaypoint,
+    selectEdge,
+    canEditWaypoints,
+  } = useEdgeEditing();
 
   const pathRef = useRef<SVGPathElement | null>(null);
   const draggingRef = useRef(false);
+  const dragCleanupRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    return () => {
+      dragCleanupRef.current?.();
+    };
+  }, []);
 
   const sourceNode = nodes.find((n) => n.id === source);
   const targetNode = nodes.find((n) => n.id === target);
@@ -124,7 +137,7 @@ export const AnimatedFlowEdge = memo(function AnimatedFlowEdge({
       setSampledLabelPos((prev) => (pointsDiffer(prev, nextLabelPos) ? nextLabelPos : prev));
     }
 
-    if (!selected) {
+    if (!selected || !canEditWaypoints) {
       setAddHandles((prev) => (prev.length === 0 ? prev : []));
       return;
     }
@@ -150,6 +163,7 @@ export const AnimatedFlowEdge = memo(function AnimatedFlowEdge({
 
     setAddHandles((prev) => (handlesEqual(prev, nextHandles) ? prev : nextHandles));
   }, [
+    canEditWaypoints,
     edgePath,
     hasWaypoints,
     labelPosition,
@@ -209,8 +223,17 @@ export const AnimatedFlowEdge = memo(function AnimatedFlowEdge({
         window.removeEventListener('pointermove', handlePointerMove);
         window.removeEventListener('pointerup', finishDrag);
         window.removeEventListener('pointercancel', finishDrag);
+        dragCleanupRef.current = null;
         draggingRef.current = false;
         commitEdgeHistory(hasMoved);
+      };
+
+      dragCleanupRef.current?.();
+      dragCleanupRef.current = () => {
+        window.removeEventListener('pointermove', handlePointerMove);
+        window.removeEventListener('pointerup', finishDrag);
+        window.removeEventListener('pointercancel', finishDrag);
+        draggingRef.current = false;
       };
 
       window.addEventListener('pointermove', handlePointerMove);
@@ -243,8 +266,14 @@ export const AnimatedFlowEdge = memo(function AnimatedFlowEdge({
   const showBackwardArrow = direction === 'backward' || direction === 'bidirectional';
 
   const effectiveSpeed: FlowSpeed = isDegraded ? 'slow' : data?.speed ?? 'normal';
-  const duration = getDurationSeconds(effectiveSpeed, speedMultiplier);
-  const particleOffsets = ['0s', '-0.65s', '-1.3s'];
+  const durationSec = getDurationValue(effectiveSpeed, speedMultiplier);
+  const duration = `${durationSec.toFixed(2)}s`;
+  const particleOffsets = [
+    '0s',
+    `-${(durationSec / 3).toFixed(2)}s`,
+    `-${((durationSec * 2) / 3).toFixed(2)}s`,
+  ];
+  const edgeOpacity = typeof style?.opacity === 'number' ? style.opacity : 1;
 
   return (
     <>
@@ -258,7 +287,7 @@ export const AnimatedFlowEdge = memo(function AnimatedFlowEdge({
           markerHeight="6.5"
           orient="auto-start-reverse"
         >
-          <path d="M 1 2 L 10 6 L 1 10 z" fill={baseColor} />
+          <path d="M 1 2 L 10 6 L 1 10 z" fill={baseColor} fillOpacity={edgeOpacity} />
         </marker>
         <marker
           id={markerStartId}
@@ -272,6 +301,7 @@ export const AnimatedFlowEdge = memo(function AnimatedFlowEdge({
           <path
             d="M 1 2 L 10 6 L 1 10 z"
             fill={direction === 'bidirectional' ? returnColor : baseColor}
+            fillOpacity={edgeOpacity}
           />
         </marker>
       </defs>
@@ -285,7 +315,7 @@ export const AnimatedFlowEdge = memo(function AnimatedFlowEdge({
           stroke: baseColor,
           strokeWidth: selected ? 2.5 : 1.75,
           strokeDasharray: isBlocked || data?.dashed ? '5 4' : undefined,
-          opacity: selected ? 1 : 0.85,
+          opacity: (selected ? 1 : 0.85) * edgeOpacity,
         }}
       />
 
@@ -302,11 +332,11 @@ export const AnimatedFlowEdge = memo(function AnimatedFlowEdge({
 
       {/* Animated particles along the edge */}
       {!isSimulationPaused && !isBlocked && direction !== 'none' && (
-        <g className="schemal-flow-particle pointer-events-none">
+        <g className="schemal-flow-particle pointer-events-none" opacity={edgeOpacity}>
           {(direction === 'forward' || direction === 'bidirectional') &&
             particleOffsets.map((beginOffset, idx) => (
               <circle
-                key={`fwd-${idx}`}
+                key={`fwd-${idx}-${duration}`}
                 r={selected ? 3.8 : 3.2}
                 fill={baseColor}
                 stroke="#ffffff"
@@ -328,7 +358,7 @@ export const AnimatedFlowEdge = memo(function AnimatedFlowEdge({
           {(direction === 'backward' || direction === 'bidirectional') &&
             particleOffsets.map((beginOffset, idx) => (
               <circle
-                key={`bwd-${idx}`}
+                key={`bwd-${idx}-${duration}`}
                 r={selected ? 3.8 : 3.2}
                 fill={direction === 'bidirectional' ? returnColor : baseColor}
                 stroke="#ffffff"
@@ -350,8 +380,8 @@ export const AnimatedFlowEdge = memo(function AnimatedFlowEdge({
       )}
 
       {/* Interactive bend-point controls when selected */}
-      {selected && (
-        <g className="nodrag nopan">
+      {selected && canEditWaypoints && (
+        <g className="nodrag nopan" onClick={(e) => e.stopPropagation()}>
           {addHandles.map((handle, idx) => (
             <g
               key={`add-${idx}-${handle.insertIndex}`}
@@ -409,12 +439,17 @@ export const AnimatedFlowEdge = memo(function AnimatedFlowEdge({
       {(data?.label || data?.returnLabel || isBlocked) && (
         <EdgeLabelRenderer>
           <div
+            onClick={(e) => {
+              e.stopPropagation();
+              selectEdge(id);
+            }}
             style={{
               position: 'absolute',
               transform: `translate(-50%, -50%) translate(${labelX}px,${labelY}px)`,
               pointerEvents: 'all',
+              opacity: edgeOpacity,
             }}
-            className="nodrag nopan flex flex-col items-center gap-1"
+            className="nodrag nopan cursor-pointer flex flex-col items-center gap-1"
           >
             {isBlocked ? (
               <div className="flex items-center gap-1 rounded border border-rose-500 bg-rose-50 dark:bg-rose-950 px-1.5 py-0.5 font-mono text-[10px] font-medium text-rose-700 dark:text-rose-200">

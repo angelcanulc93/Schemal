@@ -392,7 +392,6 @@ export const ARCHITECTURE_TEMPLATES: ArchitectureTemplate[] = [
         id: 'c-web',
         type: 'techNode',
         parentId: 'c-edge-group',
-        extent: 'parent',
         position: { x: 35, y: 60 },
         data: {
           label: 'React / Next.js',
@@ -409,7 +408,6 @@ export const ARCHITECTURE_TEMPLATES: ArchitectureTemplate[] = [
         id: 'c-waf',
         type: 'techNode',
         parentId: 'c-edge-group',
-        extent: 'parent',
         position: { x: 35, y: 195 },
         data: {
           label: 'Cloudflare WAF',
@@ -427,7 +425,6 @@ export const ARCHITECTURE_TEMPLATES: ArchitectureTemplate[] = [
         id: 'c-gw',
         type: 'techNode',
         parentId: 'c-k8s-group',
-        extent: 'parent',
         position: { x: 30, y: 185 },
         data: {
           label: 'API Gateway',
@@ -445,7 +442,6 @@ export const ARCHITECTURE_TEMPLATES: ArchitectureTemplate[] = [
         id: 'c-auth-svc',
         type: 'techNode',
         parentId: 'c-k8s-group',
-        extent: 'parent',
         position: { x: 280, y: 60 },
         data: {
           label: 'Auth Service',
@@ -463,7 +459,6 @@ export const ARCHITECTURE_TEMPLATES: ArchitectureTemplate[] = [
         id: 'c-core-svc',
         type: 'techNode',
         parentId: 'c-k8s-group',
-        extent: 'parent',
         position: { x: 280, y: 185 },
         data: {
           label: 'Orders & Core API',
@@ -481,7 +476,6 @@ export const ARCHITECTURE_TEMPLATES: ArchitectureTemplate[] = [
         id: 'c-ai-svc',
         type: 'techNode',
         parentId: 'c-k8s-group',
-        extent: 'parent',
         position: { x: 280, y: 315 },
         data: {
           label: 'AI / RAG Service',
@@ -499,7 +493,6 @@ export const ARCHITECTURE_TEMPLATES: ArchitectureTemplate[] = [
         id: 'c-kafka',
         type: 'techNode',
         parentId: 'c-data-group',
-        extent: 'parent',
         position: { x: 45, y: 60 },
         data: {
           label: 'Apache Kafka',
@@ -517,7 +510,6 @@ export const ARCHITECTURE_TEMPLATES: ArchitectureTemplate[] = [
         id: 'c-pg',
         type: 'techNode',
         parentId: 'c-data-group',
-        extent: 'parent',
         position: { x: 45, y: 190 },
         data: {
           label: 'PostgreSQL HA',
@@ -535,7 +527,6 @@ export const ARCHITECTURE_TEMPLATES: ArchitectureTemplate[] = [
         id: 'c-vector',
         type: 'techNode',
         parentId: 'c-data-group',
-        extent: 'parent',
         position: { x: 45, y: 325 },
         data: {
           label: 'Vector DB + LLM',
@@ -734,7 +725,6 @@ export const ARCHITECTURE_TEMPLATES: ArchitectureTemplate[] = [
         id: 'l-redis',
         type: 'techNode',
         parentId: 'l-legacy-zone',
-        extent: 'parent',
         position: { x: 30, y: 55 },
         data: {
           label: 'Redis Cache',
@@ -752,7 +742,6 @@ export const ARCHITECTURE_TEMPLATES: ArchitectureTemplate[] = [
         id: 'l-mssql',
         type: 'techNode',
         parentId: 'l-legacy-zone',
-        extent: 'parent',
         position: { x: 30, y: 170 },
         data: {
           label: 'SQL Server',
@@ -770,7 +759,6 @@ export const ARCHITECTURE_TEMPLATES: ArchitectureTemplate[] = [
         id: 'l-soap',
         type: 'techNode',
         parentId: 'l-legacy-zone',
-        extent: 'parent',
         position: { x: 30, y: 280 },
         data: {
           label: 'WCF / SOAP Gateway',
@@ -787,7 +775,6 @@ export const ARCHITECTURE_TEMPLATES: ArchitectureTemplate[] = [
         id: 'l-oracle',
         type: 'techNode',
         parentId: 'l-legacy-zone',
-        extent: 'parent',
         position: { x: 285, y: 170 },
         data: {
           label: 'Oracle Database',
@@ -805,7 +792,6 @@ export const ARCHITECTURE_TEMPLATES: ArchitectureTemplate[] = [
         id: 'l-mainframe',
         type: 'techNode',
         parentId: 'l-legacy-zone',
-        extent: 'parent',
         position: { x: 285, y: 280 },
         data: {
           label: 'Mainframe / AS400',
@@ -987,7 +973,6 @@ export const ARCHITECTURE_TEMPLATES: ArchitectureTemplate[] = [
         id: 'w-worker',
         type: 'techNode',
         parentId: 'w-pool-group',
-        extent: 'parent',
         position: { x: 45, y: 55 },
         data: {
           label: 'Worker Pool (x4)',
@@ -1004,7 +989,6 @@ export const ARCHITECTURE_TEMPLATES: ArchitectureTemplate[] = [
         id: 'w-etl',
         type: 'techNode',
         parentId: 'w-pool-group',
-        extent: 'parent',
         position: { x: 45, y: 195 },
         data: {
           label: 'ETL / Transform',
@@ -1397,7 +1381,6 @@ export const ARCHITECTURE_TEMPLATES: ArchitectureTemplate[] = [
         id: 'dev-dgx',
         type: 'techNode',
         parentId: 'dev-dgx-zone',
-        extent: 'parent',
         position: { x: 30, y: 65 },
         data: {
           label: 'NVIDIA DGX Spark',
@@ -1415,7 +1398,6 @@ export const ARCHITECTURE_TEMPLATES: ArchitectureTemplate[] = [
         id: 'dev-vllm',
         type: 'techNode',
         parentId: 'dev-dgx-zone',
-        extent: 'parent',
         position: { x: 30, y: 195 },
         data: {
           label: 'vLLM / Ollama Server',
@@ -1433,7 +1415,6 @@ export const ARCHITECTURE_TEMPLATES: ArchitectureTemplate[] = [
         id: 'dev-qwen',
         type: 'techNode',
         parentId: 'dev-dgx-zone',
-        extent: 'parent',
         position: { x: 275, y: 130 },
         data: {
           label: 'Qwen 3 / Qwen Coder',
@@ -1450,7 +1431,6 @@ export const ARCHITECTURE_TEMPLATES: ArchitectureTemplate[] = [
         id: 'dev-rag',
         type: 'techNode',
         parentId: 'dev-dgx-zone',
-        extent: 'parent',
         position: { x: 275, y: 270 },
         data: {
           label: 'Vector DB (Codebase)',
