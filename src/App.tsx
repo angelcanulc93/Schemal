@@ -95,6 +95,9 @@ interface HistorySnapshot {
 
 const MAX_HISTORY = 50;
 
+// ?embed=1 → vista de solo lectura en memoria (iframes del portafolio y capturas).
+const IS_EMBED = new URLSearchParams(window.location.search).get('embed') === '1';
+
 function createNodeFromCatalog(
   item: CatalogItem,
   position: { x: number; y: number }
@@ -253,8 +256,8 @@ function SchemalWorkspace() {
   const anyModalOpen =
     projectsModalOpen || exportModalOpen || customNodeModalOpen || shareModalOpen;
 
-  const [leftSidebarOpen, setLeftSidebarOpen] = useState(true);
-  const [rightSidebarOpen, setRightSidebarOpen] = useState(true);
+  const [leftSidebarOpen, setLeftSidebarOpen] = useState(!IS_EMBED);
+  const [rightSidebarOpen, setRightSidebarOpen] = useState(!IS_EMBED);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [interactionMode, setInteractionMode] = useState<'move' | 'connect' | 'pan'>('move');
   const isCanvasLocked = interactionMode === 'pan';
@@ -419,7 +422,7 @@ function SchemalWorkspace() {
       autoSaveTimerRef.current = null;
     }
     const meta = activeProjectMetaRef.current;
-    if (!meta || isHydratingRef.current) return;
+    if (IS_EMBED || !meta || isHydratingRef.current) return;
 
     const cleanNodes = sanitizeNodes(nodesRef.current);
     const cleanEdges = sanitizeEdges(edgesRef.current);
@@ -562,13 +565,19 @@ function SchemalWorkspace() {
       setSelectedEdgeId(null);
       setFocusNodeId(null);
       setConnectSourceId(null);
-      setLastActiveProjectId(proj.id).catch((err) => {
-        console.warn('No se pudo guardar el último proyecto activo en IndexedDB.', err);
-      });
+      if (!IS_EMBED) {
+        setLastActiveProjectId(proj.id).catch((err) => {
+          console.warn('No se pudo guardar el último proyecto activo en IndexedDB.', err);
+        });
+      }
       requestAnimationFrame(() => {
         reactFlow.fitView({ padding: 0.16, duration: 280 });
         isHydratingRef.current = false;
       });
+      if (IS_EMBED) {
+        // En iframes los nodos se miden después del primer frame: reencuadrar al terminar.
+        setTimeout(() => reactFlow.fitView({ padding: 0.08 }), 450);
+      }
     },
     [cancelPendingSave, getProjectSignature, reactFlow, setEdges, setNodes]
   );
@@ -604,6 +613,23 @@ function SchemalWorkspace() {
   useEffect(() => {
     let cancelled = false;
     async function init() {
+      // Modo embed (?embed=1): solo memoria, sin IndexedDB. Pensado para iframes y capturas.
+      if (IS_EMBED) {
+        let proj: ArchProject | null = null;
+        const hash = window.location.hash;
+        if (hash.startsWith('#share=')) {
+          try {
+            proj = decodeShareTokenToProject(hash.slice('#share='.length));
+          } catch (err) {
+            console.warn('Token de enlace compartido inválido en modo embed.', err);
+          }
+        }
+        proj ??= createProjectFromTemplate(ARCHITECTURE_TEMPLATES[1]);
+        if (cancelled) return;
+        setProjects([proj]);
+        loadProjectIntoCanvas(proj);
+        return;
+      }
       try {
         const loadedShare = await tryLoadShareHash();
         if (loadedShare || cancelled) return;
@@ -640,7 +666,23 @@ function SchemalWorkspace() {
   }, [loadProjectIntoCanvas, tryLoadShareHash]);
 
   // Support pasting a #share= link into an already-open tab
+  // En modo embed, reencuadrar cuando el iframe cambie de tamaño
   useEffect(() => {
+    if (!IS_EMBED) return;
+    let t: ReturnType<typeof setTimeout> | null = null;
+    const onResize = () => {
+      if (t) clearTimeout(t);
+      t = setTimeout(() => reactFlow.fitView({ padding: 0.08 }), 150);
+    };
+    window.addEventListener('resize', onResize);
+    return () => {
+      window.removeEventListener('resize', onResize);
+      if (t) clearTimeout(t);
+    };
+  }, [reactFlow]);
+
+  useEffect(() => {
+    if (IS_EMBED) return;
     const onHashChange = () => {
       if (window.location.hash.startsWith('#share=')) {
         void (async () => {
@@ -655,7 +697,7 @@ function SchemalWorkspace() {
 
   // Debounced auto-save to IndexedDB (skips no-op selection/measurement updates)
   useEffect(() => {
-    if (!activeProjectMeta || isHydratingRef.current) return;
+    if (IS_EMBED || !activeProjectMeta || isHydratingRef.current) return;
 
     const sig = getProjectSignature(activeProjectMeta, nodes, edges);
     if (sig === lastSavedSignatureRef.current) {
@@ -1658,7 +1700,17 @@ function SchemalWorkspace() {
 
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-neutral-50 dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100">
-      {!isFullscreen && (
+      {IS_EMBED && (
+        <a
+          href={window.location.pathname + window.location.hash}
+          target="_blank"
+          rel="noopener"
+          className="fixed right-3 top-3 z-50 rounded border border-neutral-300 dark:border-neutral-700 bg-white/95 dark:bg-neutral-900/95 px-2.5 py-1.5 text-xs font-medium text-neutral-800 dark:text-neutral-100 shadow-sm hover:bg-neutral-100 dark:hover:bg-neutral-800"
+        >
+          Abrir en Schemal ↗
+        </a>
+      )}
+      {!isFullscreen && !IS_EMBED && (
         <TopBar
           projectName={activeProjectMeta?.name ?? 'Schemal'}
           onRenameProject={(name) =>
@@ -1702,7 +1754,7 @@ function SchemalWorkspace() {
           className="relative flex-1 h-full"
         >
           {/* Floating toggles when sidebars are hidden */}
-          {!leftSidebarOpen && (
+          {!leftSidebarOpen && !IS_EMBED && (
             <button
               type="button"
               onClick={() => setLeftSidebarOpen(true)}
@@ -1791,7 +1843,7 @@ function SchemalWorkspace() {
             </div>
           )}
 
-          {!isFullscreen && (
+          {!isFullscreen && !IS_EMBED && (
             <button
               type="button"
               onClick={handleToggleFullscreen}
@@ -1926,12 +1978,12 @@ function SchemalWorkspace() {
               showInteractive={false}
               className="!bg-white dark:!bg-neutral-950 !border !border-neutral-200 dark:!border-neutral-800 !rounded !shadow-none"
             />
-            <MiniMap
+            {!IS_EMBED && <MiniMap
               pannable
               zoomable
               className="!bg-white dark:!bg-neutral-950 !border !border-neutral-200 dark:!border-neutral-800 !rounded"
               nodeColor={(n) => String((n.data as { color?: string })?.color ?? '#2563eb')}
-            />
+            />}
             </ReactFlow>
           </EdgeEditingContext.Provider>
         </main>

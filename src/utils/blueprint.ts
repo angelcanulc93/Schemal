@@ -332,7 +332,8 @@ export function buildProjectFromBlueprint(blueprint: ArchitectureBlueprint): Arc
           iconKey: match?.iconKey || 'server',
           color: app.color || match?.color || '#2563eb',
           health: app.health || 'healthy',
-          port: app.port || match?.defaultPort,
+          // port: '' en el blueprint suprime el puerto por defecto del catálogo
+          port: app.port !== undefined ? app.port || undefined : match?.defaultPort,
           notes: app.notes,
         },
       });
