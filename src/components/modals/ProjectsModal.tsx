@@ -84,31 +84,28 @@ export function ProjectsModal({
 
   return (
     <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="projects-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-950/50 p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="flex max-h-[90vh] w-full max-w-2xl flex-col rounded-md border border-line bg-panel shadow-md overflow-hidden">
-        <div className="flex shrink-0 items-center justify-between border-b border-line px-5 py-4">
+      <div className="flex max-h-[90vh] w-full max-w-2xl flex-col rounded-md border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 shadow-sm overflow-hidden">
+        <div className="flex shrink-0 items-center justify-between border-b border-neutral-200 dark:border-neutral-800 px-5 py-4">
           <div>
-            <h3 id="projects-modal-title" className="text-sm font-semibold text-ink">
-              Proyectos guardados
+            <h3 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
+              Proyectos Guardados (IndexedDB)
             </h3>
-            <p className="text-xs text-ink-muted">
-              Tus diagramas se guardan en este navegador. También puedes importar o respaldar archivos JSON.
+            <p className="text-xs text-neutral-500 dark:text-neutral-400">
+              Tus diagramas se guardan automáticamente en este navegador y puedes importarlos en JSON.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Cerrar proyectos"
-            className="inline-flex min-h-[36px] min-w-[36px] sm:min-h-0 sm:min-w-0 items-center justify-center rounded p-1.5 text-ink-muted hover:bg-elevated hover:text-ink"
+            className="rounded p-1.5 text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800"
           >
-            <X className="h-4 w-4" aria-hidden="true" />
+            <X className="h-4 w-4" />
           </button>
         </div>
 
@@ -120,28 +117,28 @@ export function ProjectsModal({
                 void onCreateBlank();
                 onClose();
               }}
-              className="inline-flex min-h-[38px] sm:min-h-0 items-center gap-1.5 rounded bg-accent px-3 py-2 text-xs font-medium text-accent-fg hover:bg-accent-hover"
+              className="inline-flex items-center gap-1.5 rounded bg-blue-600 px-3 py-2 text-xs font-medium text-white hover:bg-blue-700"
             >
-              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              Crear diagrama en blanco
+              <Plus className="h-3.5 w-3.5" />
+              Nuevo Diagrama en Blanco
             </button>
 
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex min-h-[38px] sm:min-h-0 items-center gap-1.5 rounded border border-line bg-elevated px-3 py-2 text-xs font-medium text-ink hover:border-accent"
+              className="inline-flex items-center gap-1.5 rounded border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 px-3 py-2 text-xs font-medium text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800"
             >
-              <FileUp className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
-              Importar archivo JSON
+              <FileUp className="h-3.5 w-3.5 text-neutral-500" />
+              Importar .json (Respaldo / Blueprint)
             </button>
             <button
               type="button"
               onClick={handleDownloadBackup}
               title="Descargar todos tus proyectos locales en un archivo JSON"
-              className="inline-flex min-h-[38px] sm:min-h-0 items-center gap-1.5 rounded border border-line bg-elevated px-3 py-2 text-xs font-medium text-ink hover:border-accent"
+              className="inline-flex items-center gap-1.5 rounded border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 px-3 py-2 text-xs font-medium text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800"
             >
-              <Download className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
-              Descargar respaldo ({projects.length})
+              <Download className="h-3.5 w-3.5 text-neutral-500" />
+              Respaldar todos ({projects.length})
             </button>
             <input
               ref={fileInputRef}
@@ -153,99 +150,85 @@ export function ProjectsModal({
           </div>
 
           {importError && (
-            <div role="alert" className="rounded border border-rose-500/40 bg-rose-50 dark:bg-rose-950/30 px-3 py-2 text-xs text-rose-600 dark:text-rose-400">
+            <div className="rounded border border-rose-500/40 bg-rose-50 dark:bg-rose-950/30 px-3 py-2 text-xs text-rose-600 dark:text-rose-400">
               {importError}
             </div>
           )}
 
-          {projects.length === 0 ? (
-            <div className="rounded border border-line bg-canvas p-6 text-center text-xs text-ink-muted">
-              No hay proyectos guardados. Crea un diagrama en blanco o importa un archivo JSON.
-            </div>
-          ) : (
-            <div className="max-h-80 overflow-y-auto divide-y divide-line rounded border border-line">
-              {projects.map((proj) => {
-                const isActive = proj.id === activeProjectId;
-                return (
-                  <div
-                    key={proj.id}
-                    className={`flex items-center justify-between gap-3 px-3.5 py-3 transition-colors ${
-                      isActive
-                        ? 'bg-accent-soft'
-                        : 'bg-panel hover:bg-elevated/70'
-                    }`}
+          <div className="max-h-80 overflow-y-auto divide-y divide-neutral-200 dark:divide-neutral-800 rounded border border-neutral-200 dark:border-neutral-800">
+            {projects.map((proj) => {
+              const isActive = proj.id === activeProjectId;
+              return (
+                <div
+                  key={proj.id}
+                  className={`flex items-center justify-between gap-3 px-3.5 py-3 transition-colors ${
+                    isActive
+                      ? 'bg-blue-600/5'
+                      : 'bg-white dark:bg-neutral-950 hover:bg-neutral-50 dark:hover:bg-neutral-900/60'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void onSelectProject(proj.id);
+                      onClose();
+                    }}
+                    className="flex flex-1 items-center gap-3 text-left min-w-0"
                   >
+                    <FolderOpen
+                      className={`h-4 w-4 shrink-0 ${
+                        isActive ? 'text-blue-600 dark:text-blue-400' : 'text-neutral-400'
+                      }`}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <span className="truncate text-xs font-semibold text-neutral-900 dark:text-neutral-100">
+                          {proj.name.trim() || 'Sin título'}
+                        </span>
+                        {isActive && (
+                          <Check className="h-3.5 w-3.5 shrink-0 text-blue-600 dark:text-blue-400" />
+                        )}
+                      </div>
+                      <div className="mt-0.5 text-[11px] font-mono text-neutral-500 dark:text-neutral-400">
+                        {proj.nodes.length} nodos · {proj.edges.length} flujos ·{' '}
+                        {new Date(proj.updatedAt).toLocaleString('es-MX', {
+                          dateStyle: 'short',
+                          timeStyle: 'short',
+                        })}
+                      </div>
+                    </div>
+                  </button>
+
+                  <div className="flex items-center gap-1 shrink-0">
                     <button
                       type="button"
+                      title="Duplicar proyecto"
+                      aria-label="Duplicar proyecto"
                       onClick={() => {
-                        void onSelectProject(proj.id);
-                        onClose();
+                        void onDuplicateProject(proj);
                       }}
-                      className="flex flex-1 items-center gap-3 text-left min-w-0"
+                      className="rounded p-1.5 text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-700 dark:hover:text-neutral-200"
                     >
-                      <FolderOpen
-                        className={`h-4 w-4 shrink-0 ${
-                          isActive ? 'text-accent-text' : 'text-ink-muted'
-                        }`}
-                        aria-hidden="true"
-                      />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
-                          <span className="truncate text-xs font-semibold text-ink">
-                            {proj.name.trim() || 'Sin título'}
-                          </span>
-                          {isActive && (
-                            <Check className="h-3.5 w-3.5 shrink-0 text-accent-text" aria-label="Proyecto activo" />
-                          )}
-                        </div>
-                        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] tabular-nums text-ink-muted">
-                          <span>
-                            {proj.nodes.length} {proj.nodes.length === 1 ? 'nodo' : 'nodos'}
-                          </span>
-                          <span>
-                            {proj.edges.length} {proj.edges.length === 1 ? 'flujo' : 'flujos'}
-                          </span>
-                          <span>
-                            {new Date(proj.updatedAt).toLocaleString('es-MX', {
-                              dateStyle: 'short',
-                              timeStyle: 'short',
-                            })}
-                          </span>
-                        </div>
-                      </div>
+                      <Copy className="h-3.5 w-3.5" />
                     </button>
-
-                    <div className="flex items-center gap-1 shrink-0">
+                    {projects.length > 1 && (
                       <button
                         type="button"
-                        title="Duplicar proyecto"
-                        aria-label="Duplicar proyecto"
+                        title="Eliminar proyecto"
+                        aria-label="Eliminar proyecto"
                         onClick={() => {
-                          void onDuplicateProject(proj);
+                          void onDeleteProject(proj.id);
                         }}
-                        className="inline-flex min-h-[36px] min-w-[36px] sm:min-h-0 sm:min-w-0 items-center justify-center rounded p-1.5 text-ink-muted hover:bg-elevated hover:text-ink"
+                        className="rounded p-1.5 text-neutral-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 hover:text-rose-500"
                       >
-                        <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                        <Trash2 className="h-3.5 w-3.5" />
                       </button>
-                      {projects.length > 1 && (
-                        <button
-                          type="button"
-                          title="Eliminar proyecto"
-                          aria-label="Eliminar proyecto"
-                          onClick={() => {
-                            void onDeleteProject(proj.id);
-                          }}
-                          className="inline-flex min-h-[36px] min-w-[36px] sm:min-h-0 sm:min-w-0 items-center justify-center rounded p-1.5 text-ink-muted hover:bg-rose-50 dark:hover:bg-rose-950/30 hover:text-rose-500"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        </button>
-                      )}
-                    </div>
+                    )}
                   </div>
-                );
-              })}
-            </div>
-          )}
+                </div>
+              );
+            })}
+          </div>
         </div>
       </div>
     </div>

@@ -484,8 +484,8 @@ export async function exportAnimatedGif(options: {
         const isDegraded = srcHealth === 'warning' || tgtHealth === 'warning';
 
         const cycles = getCyclesForSpeed(isDegraded ? 'slow' : edge?.data?.speed);
-        const primaryColor = isDegraded ? '#d97706' : edge?.data?.color ?? '#0e7490';
-        const returnColor = isDegraded ? '#fbbf24' : edge?.data?.returnColor ?? '#64748b';
+        const primaryColor = isDegraded ? '#d97706' : edge?.data?.color ?? '#2563eb';
+        const returnColor = isDegraded ? '#fbbf24' : edge?.data?.returnColor ?? '#525252';
         const radius = Math.max(3, 4.2 * particleScale);
 
         for (const offset of particleOffsets) {

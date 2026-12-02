@@ -7,38 +7,6 @@
     sans-serif;
   --font-mono: 'IBM Plex Mono', 'JetBrains Mono', 'Cascadia Code', ui-monospace, SFMono-Regular,
     Menlo, monospace;
-
-  /* Tema claro: papel técnico frío */
-  --canvas-bg: #f2f4f7;
-  --surface: #fafbfc;
-  --surface-raised: #ffffff;
-  --surface-subtle: #edf1f5;
-  --ink: #14181f;
-  --ink-muted: #556070;
-  --border: #d8dee6;
-  --border-strong: #b9c3d0;
-  --accent: #0e7490;
-  --accent-hover: #0b5d74;
-  --accent-fg: #ffffff;
-  --accent-text: #0e7490;
-  --accent-soft: rgba(14, 116, 144, 0.1);
-}
-
-.dark {
-  /* Tema oscuro sobrio: pizarra de planos técnicos */
-  --canvas-bg: #111317;
-  --surface: #171a20;
-  --surface-raised: #1f242d;
-  --surface-subtle: #1b1f27;
-  --ink: #e6e9ef;
-  --ink-muted: #9aa3b2;
-  --border: #2a303c;
-  --border-strong: #3b4454;
-  --accent: #0e7490;
-  --accent-hover: #1585a3;
-  --accent-fg: #ffffff;
-  --accent-text: #38b6d6;
-  --accent-soft: rgba(56, 182, 214, 0.14);
 }
 
 @layer base {
@@ -51,8 +19,6 @@
     padding: 0;
     overflow: hidden;
     font-family: var(--font-sans);
-    background-color: var(--canvas-bg);
-    color: var(--ink);
   }
 
   code,
@@ -60,15 +26,6 @@
   kbd,
   .font-mono {
     font-family: var(--font-mono);
-  }
-
-  button:focus-visible,
-  a:focus-visible,
-  input:focus-visible,
-  select:focus-visible,
-  textarea:focus-visible {
-    outline: 2px solid var(--accent-text);
-    outline-offset: 2px;
   }
 }
 
@@ -83,29 +40,12 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(130, 142, 160, 0.28);
+  background: rgba(115, 115, 115, 0.25);
   border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(130, 142, 160, 0.48);
-}
-
-/* React Flow controls contrast alignment */
-.react-flow__controls button {
-  background-color: var(--surface) !important;
-  color: var(--ink) !important;
-  border-bottom-color: var(--border) !important;
-  min-width: 32px;
-  min-height: 32px;
-}
-
-.react-flow__controls button:hover {
-  background-color: var(--surface-raised) !important;
-}
-
-.react-flow__controls button svg {
-  fill: currentColor;
+  background: rgba(115, 115, 115, 0.45);
 }
 
 /* React Flow crisp transitions & deterministic stacking order for groups vs children */
@@ -176,16 +116,4 @@
 
 [data-canvas-locked="true"] .react-flow__pane:active {
   cursor: grabbing !important;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .react-flow__node,
-  .react-flow__edge-path,
-  .react-flow__handle {
-    transition: none !important;
-  }
-
-  .schemal-flow-particle {
-    display: none !important;
-  }
 }

@@ -9,7 +9,7 @@ import {
   FolderSearch,
   Link2,
   Share2,
-  Workflow,
+  Sparkles,
   X,
 } from 'lucide-react';
 import type { ArchProject } from '../../types/architecture';
@@ -317,23 +317,20 @@ export function ShareBlueprintModal({
 
   return (
     <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="share-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-950/50 p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="flex max-h-[90vh] w-full max-w-2xl flex-col rounded-md border border-line bg-panel shadow-md overflow-hidden">
-        <div className="flex shrink-0 items-center justify-between border-b border-line px-5 py-4">
+      <div className="flex max-h-[90vh] w-full max-w-2xl flex-col rounded-md border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 shadow-sm overflow-hidden">
+        <div className="flex shrink-0 items-center justify-between border-b border-neutral-200 dark:border-neutral-800 px-5 py-4">
           <div className="flex items-center gap-2.5">
-            <Share2 className="h-4 w-4 text-ink-muted" aria-hidden="true" />
+            <Share2 className="h-4 w-4 text-neutral-500 dark:text-neutral-400" />
             <div>
-              <h3 id="share-modal-title" className="text-sm font-semibold text-ink">
-                Importar proyecto y compartir
+              <h3 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
+                Analizar Proyecto, JSON y Compartir
               </h3>
-              <p className="text-xs text-ink-muted">
+              <p className="text-xs text-neutral-500 dark:text-neutral-400">
                 Lee <code className="font-mono">package.json</code>, <code className="font-mono">.csproj</code>,{' '}
                 <code className="font-mono">docker-compose.yml</code> o JSON para construir el diagrama.
               </p>
@@ -342,65 +339,59 @@ export function ShareBlueprintModal({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Cerrar ventana"
-            className="inline-flex min-h-[36px] min-w-[36px] sm:min-h-0 sm:min-w-0 items-center justify-center rounded p-1.5 text-ink-muted hover:bg-elevated hover:text-ink"
+            aria-label="Cerrar modal"
+            className="rounded p-1.5 text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800"
           >
-            <X className="h-4 w-4" aria-hidden="true" />
+            <X className="h-4 w-4" />
           </button>
         </div>
 
         {/* Tabs */}
-        <div role="tablist" className="flex shrink-0 border-b border-line bg-canvas px-5 gap-4 overflow-x-auto">
+        <div className="flex shrink-0 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900/40 px-5 gap-4 overflow-x-auto">
           <button
             type="button"
-            role="tab"
-            aria-selected={tab === 'solution'}
             onClick={() => {
               setTab('solution');
               setErrorMsg(null);
             }}
-            className={`inline-flex shrink-0 items-center gap-1.5 border-b-2 py-2.5 text-xs font-medium transition-colors ${
+            className={`inline-flex items-center gap-1.5 border-b-2 py-2.5 text-xs font-medium transition-colors ${
               tab === 'solution'
-                ? 'border-accent text-accent-text'
-                : 'border-transparent text-ink-muted hover:text-ink'
+                ? 'border-blue-600 text-blue-600 dark:text-blue-400'
+                : 'border-transparent text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200'
             }`}
           >
-            <FolderSearch className="h-3.5 w-3.5" aria-hidden="true" />
-            Desde archivos de código
+            <FolderSearch className="h-3.5 w-3.5" />
+            Desde Archivos del Proyecto
           </button>
           <button
             type="button"
-            role="tab"
-            aria-selected={tab === 'json'}
             onClick={() => {
               setTab('json');
               setErrorMsg(null);
             }}
-            className={`inline-flex shrink-0 items-center gap-1.5 border-b-2 py-2.5 text-xs font-medium transition-colors ${
+            className={`inline-flex items-center gap-1.5 border-b-2 py-2.5 text-xs font-medium transition-colors ${
               tab === 'json'
-                ? 'border-accent text-accent-text'
-                : 'border-transparent text-ink-muted hover:text-ink'
+                ? 'border-blue-600 text-blue-600 dark:text-blue-400'
+                : 'border-transparent text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200'
             }`}
           >
-            <FileCode2 className="h-3.5 w-3.5" aria-hidden="true" />
-            Pegar JSON
+            <FileCode2 className="h-3.5 w-3.5" />
+            Pegar JSON / Blueprint
           </button>
           <button
             type="button"
-            role="tab"
-            aria-selected={tab === 'share'}
             onClick={() => {
               setTab('share');
               setErrorMsg(null);
             }}
-            className={`inline-flex shrink-0 items-center gap-1.5 border-b-2 py-2.5 text-xs font-medium transition-colors ${
+            className={`inline-flex items-center gap-1.5 border-b-2 py-2.5 text-xs font-medium transition-colors ${
               tab === 'share'
-                ? 'border-accent text-accent-text'
-                : 'border-transparent text-ink-muted hover:text-ink'
+                ? 'border-blue-600 text-blue-600 dark:text-blue-400'
+                : 'border-transparent text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200'
             }`}
           >
-            <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
-            Compartir enlace
+            <Link2 className="h-3.5 w-3.5" />
+            Compartir Diagrama
           </button>
         </div>
 
@@ -416,17 +407,17 @@ export function ShareBlueprintModal({
               onDrop={handleSolutionDrop}
               className={`rounded border border-dashed p-6 text-center transition-colors ${
                 isDraggingFiles
-                  ? 'border-accent bg-accent-soft'
-                  : 'border-[var(--border-strong)] bg-canvas'
+                  ? 'border-blue-600 bg-blue-600/5'
+                  : 'border-neutral-300 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-900/40'
               }`}
             >
-              <FolderSearch className="mx-auto h-7 w-7 text-ink-muted mb-2" aria-hidden="true" />
-              <div className="text-xs font-semibold text-ink">
-                Arrastra uno o varios manifiestos de tu proyecto aquí
+              <FolderSearch className="mx-auto h-7 w-7 text-neutral-400 mb-2" />
+              <div className="text-xs font-semibold text-neutral-800 dark:text-neutral-100">
+                Arrastra uno o varios archivos de tu solución aquí
               </div>
-              <p className="mt-1 text-[11px] text-ink-muted">
+              <p className="mt-1 text-[11px] text-neutral-500 dark:text-neutral-400">
                 Compatible con <code className="font-mono">package.json</code>,{' '}
-                <code className="font-mono">.csproj</code>, <code className="font-mono">appsettings.json</code>,{' '}
+                <code className="font-mono">.csproj</code> / <code className="font-mono">appsettings.json</code>,{' '}
                 <code className="font-mono">composer.json</code>, <code className="font-mono">Gemfile</code>,{' '}
                 <code className="font-mono">docker-compose.yml</code>,{' '}
                 <code className="font-mono">requirements.txt</code>,{' '}
@@ -438,18 +429,18 @@ export function ShareBlueprintModal({
                 <button
                   type="button"
                   onClick={() => singleOrMultiFileRef.current?.click()}
-                  className="inline-flex min-h-[38px] sm:min-h-0 items-center gap-1.5 rounded bg-accent px-3 py-1.5 text-xs font-medium text-accent-fg hover:bg-accent-hover"
+                  className="inline-flex items-center gap-1.5 rounded bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700"
                 >
-                  <FileUp className="h-3.5 w-3.5" aria-hidden="true" />
-                  Seleccionar archivos
+                  <FileUp className="h-3.5 w-3.5" />
+                  Seleccionar Archivo(s)
                 </button>
                 <button
                   type="button"
                   onClick={() => folderInputRef.current?.click()}
-                  className="inline-flex min-h-[38px] sm:min-h-0 items-center gap-1.5 rounded border border-line bg-elevated px-3 py-1.5 text-xs font-medium text-ink hover:border-accent"
+                  className="inline-flex items-center gap-1.5 rounded border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 px-3 py-1.5 text-xs font-medium text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800"
                 >
-                  <FolderSearch className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
-                  Elegir carpeta
+                  <FolderSearch className="h-3.5 w-3.5 text-neutral-500" />
+                  Escanear Carpeta
                 </button>
                 <button
                   type="button"
@@ -457,9 +448,9 @@ export function ShareBlueprintModal({
                     setErrorMsg(null);
                     setSolutionAnalysis(analyzeSolutionFiles(SAMPLE_MONOREPO_FILES));
                   }}
-                  className="inline-flex min-h-[38px] sm:min-h-0 items-center gap-1.5 rounded border border-line px-3 py-1.5 text-xs font-medium text-ink-muted hover:border-accent hover:text-ink"
+                  className="inline-flex items-center gap-1.5 rounded border border-neutral-200 dark:border-neutral-800 px-3 py-1.5 text-xs font-medium text-neutral-600 dark:text-neutral-300 hover:border-blue-600"
                 >
-                  Ejemplo monorepo
+                  Demo Monorepo
                 </button>
                 <button
                   type="button"
@@ -467,9 +458,9 @@ export function ShareBlueprintModal({
                     setErrorMsg(null);
                     setSolutionAnalysis(analyzeSolutionFiles(SAMPLE_LEGACY_DOTNET_FILES));
                   }}
-                  className="inline-flex min-h-[38px] sm:min-h-0 items-center gap-1.5 rounded border border-line px-3 py-1.5 text-xs font-medium text-ink-muted hover:border-accent hover:text-ink"
+                  className="inline-flex items-center gap-1.5 rounded border border-neutral-200 dark:border-neutral-800 px-3 py-1.5 text-xs font-medium text-neutral-600 dark:text-neutral-300 hover:border-blue-600"
                 >
-                  Ejemplo .NET y legacy
+                  Demo .NET + Legacy
                 </button>
               </div>
 
@@ -501,10 +492,10 @@ export function ShareBlueprintModal({
             </div>
 
             {solutionAnalysis && (
-              <div className="rounded border border-line bg-canvas p-4 space-y-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 text-xs font-semibold text-ink">
-                    <Check className="h-4 w-4 text-accent-text shrink-0" aria-hidden="true" />
+              <div className="rounded border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900/50 p-4 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-neutral-900 dark:text-neutral-100">
+                    <Check className="h-4 w-4 text-blue-600 shrink-0" />
                     <span>
                       {solutionAnalysis.blueprint.apps.length} componentes y{' '}
                       {solutionAnalysis.blueprint.connections?.length ?? 0} flujos detectados
@@ -513,35 +504,28 @@ export function ShareBlueprintModal({
                   <button
                     type="button"
                     onClick={handleBuildFromSolution}
-                    className="inline-flex min-h-[36px] sm:min-h-0 items-center gap-1.5 rounded bg-accent px-3.5 py-1.5 text-xs font-medium text-accent-fg hover:bg-accent-hover"
+                    className="inline-flex items-center gap-1.5 rounded bg-blue-600 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-blue-700"
                   >
-                    <Workflow className="h-3.5 w-3.5" aria-hidden="true" />
-                    Generar diagrama
+                    <Sparkles className="h-3.5 w-3.5" />
+                    Armar Arquitectura
                   </button>
                 </div>
 
-                <div className="text-[11px] font-mono text-ink-muted">
+                <div className="text-[11px] font-mono text-neutral-500 dark:text-neutral-400">
                   Archivos: {solutionAnalysis.analyzedFiles.join(', ')}
                 </div>
 
                 {solutionAnalysis.detectedLibraries.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                    <span className="text-[11px] text-ink-muted">Tecnologías:</span>
-                    {solutionAnalysis.detectedLibraries.map((lib) => (
-                      <span
-                        key={lib}
-                        className="rounded border border-line bg-elevated px-1.5 py-0.5 text-[11px] text-ink"
-                      >
-                        {lib}
-                      </span>
-                    ))}
+                  <div className="text-[11px] text-neutral-600 dark:text-neutral-300">
+                    <span className="text-neutral-400">Tecnologías: </span>
+                    <span className="font-mono">{solutionAnalysis.detectedLibraries.join(' · ')}</span>
                   </div>
                 )}
               </div>
             )}
 
             {errorMsg && (
-              <div role="alert" className="rounded border border-rose-500/40 bg-rose-50 dark:bg-rose-950/30 px-3 py-2 text-xs text-rose-600 dark:text-rose-400">
+              <div className="rounded border border-rose-500/40 bg-rose-50 dark:bg-rose-950/30 px-3 py-2 text-xs text-rose-600 dark:text-rose-400">
                 {errorMsg}
               </div>
             )}
@@ -551,9 +535,8 @@ export function ShareBlueprintModal({
         {tab === 'json' && (
           <div className="p-5 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="text-xs text-ink-muted">
-                Pega un <code className="font-mono text-ink">package.json</code>, un Blueprint JSON o un archivo{' '}
-                <code className="font-mono text-ink">.schemal.json</code>:
+              <div className="text-xs text-neutral-500 dark:text-neutral-400">
+                Pega un <strong>package.json</strong>, un <strong>Blueprint JSON</strong> o un <strong>.schemal.json</strong>:
               </div>
               <div className="flex items-center gap-1.5">
                 <button
@@ -562,16 +545,16 @@ export function ShareBlueprintModal({
                     setJsonInput(SAMPLE_BLUEPRINT_JSON);
                     setErrorMsg(null);
                   }}
-                  className="rounded border border-line bg-elevated px-2 py-1 text-[11px] font-medium text-ink hover:border-accent"
+                  className="rounded border border-neutral-200 dark:border-neutral-800 px-2 py-1 text-[11px] font-medium text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800"
                 >
                   Cargar ejemplo
                 </button>
                 <button
                   type="button"
                   onClick={() => jsonFileInputRef.current?.click()}
-                  className="inline-flex items-center gap-1 rounded border border-line bg-elevated px-2 py-1 text-[11px] font-medium text-ink hover:border-accent"
+                  className="inline-flex items-center gap-1 rounded border border-neutral-200 dark:border-neutral-800 px-2 py-1 text-[11px] font-medium text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800"
                 >
-                  <FileUp className="h-3 w-3 text-ink-muted" aria-hidden="true" />
+                  <FileUp className="h-3 w-3 text-neutral-500" />
                   Subir .json
                 </button>
                 <input
@@ -591,26 +574,17 @@ export function ShareBlueprintModal({
                 setJsonInput(e.target.value);
                 setErrorMsg(null);
               }}
-              aria-label="Contenido JSON del diagrama"
               spellCheck={false}
-              className="w-full rounded border border-line bg-[#0d1015] p-3 font-mono text-[11px] leading-relaxed text-slate-100 focus:border-accent focus:outline-none"
+              className="w-full rounded border border-neutral-200 dark:border-neutral-800 bg-neutral-950 p-3 font-mono text-[11px] leading-relaxed text-neutral-100 focus:border-blue-600 focus:outline-none"
             />
 
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-line bg-canvas px-3 py-2 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900/50 px-3 py-2 text-xs">
               {previewSummary.valid ? (
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-ink">
-                  <span className="inline-flex items-center gap-1.5 font-semibold">
-                    <Check className="h-3.5 w-3.5 text-accent-text shrink-0" aria-hidden="true" />
-                    {previewSummary.name}
-                  </span>
-                  <span className="text-[11px] tabular-nums text-ink-muted">
-                    {previewSummary.nodes} componentes
-                  </span>
-                  <span className="text-[11px] tabular-nums text-ink-muted">
-                    {previewSummary.zones} zonas
-                  </span>
-                  <span className="text-[11px] tabular-nums text-ink-muted">
-                    {previewSummary.edges} flujos
+                <div className="flex items-center gap-2 text-neutral-700 dark:text-neutral-200">
+                  <Check className="h-3.5 w-3.5 text-blue-600 shrink-0" />
+                  <span>
+                    <strong>{previewSummary.name}</strong> · {previewSummary.nodes} apps ·{' '}
+                    {previewSummary.zones} zonas · {previewSummary.edges} flujos
                   </span>
                 </div>
               ) : (
@@ -623,15 +597,15 @@ export function ShareBlueprintModal({
                 type="button"
                 disabled={!previewSummary.valid}
                 onClick={handleBuildFromJson}
-                className="inline-flex min-h-[36px] sm:min-h-0 items-center gap-1.5 rounded bg-accent px-3.5 py-1.5 text-xs font-medium text-accent-fg hover:bg-accent-hover disabled:opacity-40"
+                className="inline-flex items-center gap-1.5 rounded bg-blue-600 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-40"
               >
-                <Workflow className="h-3.5 w-3.5" aria-hidden="true" />
-                Generar diagrama
+                <Sparkles className="h-3.5 w-3.5" />
+                Armar Diagrama
               </button>
             </div>
 
             {errorMsg && (
-              <div role="alert" className="rounded border border-rose-500/40 bg-rose-50 dark:bg-rose-950/30 px-3 py-2 text-xs text-rose-600 dark:text-rose-400">
+              <div className="rounded border border-rose-500/40 bg-rose-50 dark:bg-rose-950/30 px-3 py-2 text-xs text-rose-600 dark:text-rose-400">
                 {errorMsg}
               </div>
             )}
@@ -639,26 +613,26 @@ export function ShareBlueprintModal({
         )}
 
         {tab === 'share' && (
-          <div className="divide-y divide-line">
+          <div className="divide-y divide-neutral-200 dark:divide-neutral-800">
             <div className="p-5 space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-ink">
-                  Enlace para compartir
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-neutral-800 dark:text-neutral-200">
+                  Enlace directo para compartir
                 </span>
                 <button
                   type="button"
                   disabled={!shareUrl}
                   onClick={() => handleCopy(shareUrl, 'link')}
-                  className="inline-flex items-center gap-1 rounded bg-accent px-2.5 py-1 text-[11px] font-medium text-accent-fg hover:bg-accent-hover disabled:opacity-40"
+                  className="inline-flex items-center gap-1 rounded bg-blue-600 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-blue-700 disabled:opacity-40"
                 >
                   {copiedKey === 'link' ? (
                     <>
-                      <Check className="h-3 w-3" aria-hidden="true" />
+                      <Check className="h-3 w-3" />
                       Enlace copiado
                     </>
                   ) : (
                     <>
-                      <Link2 className="h-3 w-3" aria-hidden="true" />
+                      <Link2 className="h-3 w-3" />
                       Copiar enlace
                     </>
                   )}
@@ -668,37 +642,36 @@ export function ShareBlueprintModal({
                 type="text"
                 readOnly
                 value={shareUrl}
-                aria-label="Enlace compartible del diagrama"
                 placeholder={
                   hasShareableNodes
                     ? ''
-                    : 'Agrega al menos un componente al lienzo para generar un enlace'
+                    : 'Agrega al menos un componente al diagrama para generar un enlace compartible'
                 }
                 onFocus={(e) => e.target.select()}
-                className="w-full rounded border border-line bg-canvas px-2.5 py-1.5 font-mono text-[11px] text-ink-muted focus:outline-none"
+                className="w-full rounded border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 px-2.5 py-1.5 font-mono text-[11px] text-neutral-600 dark:text-neutral-300 focus:outline-none"
               />
             </div>
 
             <div className="p-5 space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-ink">
-                  <Code2 className="h-4 w-4 text-ink-muted" aria-hidden="true" />
-                  Blueprint JSON
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-neutral-800 dark:text-neutral-200">
+                  <Code2 className="h-4 w-4 text-neutral-500" />
+                  Manifiesto Blueprint JSON
                 </div>
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => handleCopy(shareBlueprintJson, 'json')}
-                    className="inline-flex items-center gap-1 rounded border border-line bg-elevated px-2.5 py-1 text-[11px] font-medium text-ink hover:border-accent"
+                    className="inline-flex items-center gap-1 rounded border border-neutral-200 dark:border-neutral-800 px-2.5 py-1 text-[11px] font-medium text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800"
                   >
                     {copiedKey === 'json' ? (
                       <>
-                        <Check className="h-3 w-3 text-accent-text" aria-hidden="true" />
+                        <Check className="h-3 w-3 text-blue-600" />
                         Copiado
                       </>
                     ) : (
                       <>
-                        <Copy className="h-3 w-3" aria-hidden="true" />
+                        <Copy className="h-3 w-3" />
                         Copiar JSON
                       </>
                     )}
@@ -718,20 +691,20 @@ export function ShareBlueprintModal({
                         );
                       }
                     }}
-                    className="inline-flex items-center gap-1 rounded bg-accent px-2.5 py-1 text-[11px] font-medium text-accent-fg hover:bg-accent-hover"
+                    className="inline-flex items-center gap-1 rounded bg-blue-600 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-blue-700"
                   >
-                    <Download className="h-3 w-3" aria-hidden="true" />
-                    Descargar .blueprint.json
+                    <Download className="h-3 w-3" />
+                    .blueprint.json
                   </button>
                 </div>
               </div>
 
-              <pre className="max-h-56 overflow-auto rounded border border-line bg-[#0d1015] p-3 font-mono text-[11px] text-slate-200 leading-relaxed">
+              <pre className="max-h-56 overflow-auto rounded border border-neutral-200 dark:border-neutral-800 bg-neutral-950 p-3 font-mono text-[11px] text-neutral-200 leading-relaxed">
                 {shareBlueprintJson}
               </pre>
 
               {errorMsg && (
-                <div role="alert" className="rounded border border-rose-500/40 bg-rose-50 dark:bg-rose-950/30 px-3 py-2 text-xs text-rose-600 dark:text-rose-400">
+                <div className="rounded border border-rose-500/40 bg-rose-50 dark:bg-rose-950/30 px-3 py-2 text-xs text-rose-600 dark:text-rose-400">
                   {errorMsg}
                 </div>
               )}
