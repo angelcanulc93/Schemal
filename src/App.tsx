@@ -28,6 +28,8 @@ import {
   type DragEvent,
 } from 'react';
 import {
+  ExternalLink,
+  LayoutTemplate,
   Lock,
   LockOpen,
   Maximize2,
@@ -256,8 +258,15 @@ function SchemalWorkspace() {
   const anyModalOpen =
     projectsModalOpen || exportModalOpen || customNodeModalOpen || shareModalOpen;
 
-  const [leftSidebarOpen, setLeftSidebarOpen] = useState(!IS_EMBED);
-  const [rightSidebarOpen, setRightSidebarOpen] = useState(!IS_EMBED);
+  const [isCompactViewport, setIsCompactViewport] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 1024 : false
+  );
+  const [leftSidebarOpen, setLeftSidebarOpen] = useState(
+    () => !IS_EMBED && (typeof window === 'undefined' ? true : window.innerWidth >= 1024)
+  );
+  const [rightSidebarOpen, setRightSidebarOpen] = useState(
+    () => !IS_EMBED && (typeof window === 'undefined' ? true : window.innerWidth >= 1024)
+  );
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [interactionMode, setInteractionMode] = useState<'move' | 'connect' | 'pan'>('move');
   const isCanvasLocked = interactionMode === 'pan';
@@ -286,8 +295,25 @@ function SchemalWorkspace() {
   interactionModeRef.current = interactionMode;
   const isFullscreenRef = useRef(isFullscreen);
   isFullscreenRef.current = isFullscreen;
+  const isCompactViewportRef = useRef(isCompactViewport);
+  isCompactViewportRef.current = isCompactViewport;
   const edgeDragSnapshotRef = useRef<HistorySnapshot | null>(null);
   const resizeStartSnapshotRef = useRef<HistorySnapshot | null>(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(max-width: 1023px)');
+    const onChange = (e: MediaQueryListEvent) => {
+      setIsCompactViewport(e.matches);
+      if (e.matches) {
+        setLeftSidebarOpen(false);
+        setRightSidebarOpen(false);
+      }
+    };
+    setIsCompactViewport(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
 
   const clearCanvasSelection = useCallback(() => {
     setSelectedNodeId(null);
@@ -312,7 +338,7 @@ function SchemalWorkspace() {
             : e
         )
       );
-      if (openInspector && !isFullscreenRef.current) {
+      if (openInspector && !isFullscreenRef.current && !isCompactViewportRef.current) {
         setRightSidebarOpen(true);
       }
     },
@@ -764,7 +790,7 @@ function SchemalWorkspace() {
   const currentProject: ArchProject = useMemo(
     () => ({
       id: activeProjectMeta?.id ?? 'temp',
-      name: activeProjectMeta?.name ?? 'Nueva Arquitectura',
+      name: activeProjectMeta?.name ?? 'Nueva arquitectura',
       description: activeProjectMeta?.description ?? '',
       createdAt: activeProjectMeta?.createdAt ?? Date.now(),
       updatedAt: activeProjectMeta?.updatedAt ?? Date.now(),
@@ -853,6 +879,12 @@ function SchemalWorkspace() {
     const onKeyDown = (e: KeyboardEvent) => {
       if (anyModalOpen) return;
 
+      if (e.key === 'Escape' && isCompactViewport && (leftSidebarOpen || rightSidebarOpen)) {
+        setLeftSidebarOpen(false);
+        setRightSidebarOpen(false);
+        return;
+      }
+
       if (e.key === 'Escape' && interactionMode === 'connect') {
         if (connectSourceId) {
           setConnectSourceId(null);
@@ -904,7 +936,10 @@ function SchemalWorkspace() {
     handleRedo,
     handleUndo,
     interactionMode,
+    isCompactViewport,
     isFullscreen,
+    leftSidebarOpen,
+    rightSidebarOpen,
   ]);
 
   // Connect nodes
@@ -935,8 +970,8 @@ function SchemalWorkspace() {
           label: 'REST',
           direction: 'forward',
           speed: 'normal',
-          color: '#2563eb',
-          returnColor: '#525252',
+          color: '#0e7490',
+          returnColor: '#64748b',
           pathType: 'smoothstep',
         },
       };
@@ -949,7 +984,7 @@ function SchemalWorkspace() {
       );
       setSelectedEdgeId(newEdge.id);
       setSelectedNodeId(null);
-      if (!isFullscreenRef.current) {
+      if (!isFullscreenRef.current && !isCompactViewportRef.current) {
         setRightSidebarOpen(true);
       }
     },
@@ -985,7 +1020,7 @@ function SchemalWorkspace() {
                   data: {
                     direction: 'forward',
                     speed: 'normal',
-                    color: '#2563eb',
+                    color: '#0e7490',
                     pathType: 'smoothstep',
                     ...e.data,
                     waypoints: waypoints.length > 0 ? waypoints : undefined,
@@ -1014,7 +1049,7 @@ function SchemalWorkspace() {
               data: {
                 direction: 'forward',
                 speed: 'normal',
-                color: '#2563eb',
+                color: '#0e7490',
                 pathType: 'smoothstep',
                 ...e.data,
                 waypoints: next.length > 0 ? next : undefined,
@@ -1076,7 +1111,9 @@ function SchemalWorkspace() {
       setEdges((eds) => (eds.some((e) => e.selected) ? eds.map((e) => (e.selected ? { ...e, selected: false } : e)) : eds));
       setSelectedNodeId(newNode.id);
       setSelectedEdgeId(null);
-      if (!isFullscreenRef.current) {
+      if (isCompactViewportRef.current) {
+        setLeftSidebarOpen(false);
+      } else if (!isFullscreenRef.current) {
         setRightSidebarOpen(true);
       }
     },
@@ -1636,7 +1673,7 @@ function SchemalWorkspace() {
         style: {
           ...n.style,
           opacity,
-          ...(isConnectSource ? { outline: '2px solid #2563eb', outlineOffset: '2px', borderRadius: '6px' } : {}),
+          ...(isConnectSource ? { outline: '2px solid #0e7490', outlineOffset: '2px', borderRadius: '6px' } : {}),
         },
       };
     });
@@ -1654,7 +1691,7 @@ function SchemalWorkspace() {
         data: {
           direction: 'forward',
           speed: 'normal',
-          color: '#2563eb',
+          color: '#0e7490',
           pathType: 'smoothstep',
           ...e.data,
           paused: !isPlaying,
@@ -1699,15 +1736,16 @@ function SchemalWorkspace() {
   );
 
   return (
-    <div className="flex h-screen w-screen flex-col overflow-hidden bg-neutral-50 dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100">
+    <div className="flex h-screen w-screen flex-col overflow-hidden bg-canvas text-ink">
       {IS_EMBED && (
         <a
           href={window.location.pathname + window.location.hash}
           target="_blank"
           rel="noopener"
-          className="fixed right-3 top-3 z-50 rounded border border-neutral-300 dark:border-neutral-700 bg-white/95 dark:bg-neutral-900/95 px-2.5 py-1.5 text-xs font-medium text-neutral-800 dark:text-neutral-100 shadow-sm hover:bg-neutral-100 dark:hover:bg-neutral-800"
+          className="fixed right-3 top-3 z-50 inline-flex min-h-[36px] items-center gap-1.5 rounded border border-line bg-panel/95 px-3 py-1.5 text-xs font-medium text-ink hover:border-accent transition-colors"
         >
-          Abrir en Schemal ↗
+          <span>Abrir en Schemal</span>
+          <ExternalLink className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
         </a>
       )}
       {!isFullscreen && !IS_EMBED && (
@@ -1739,28 +1777,51 @@ function SchemalWorkspace() {
         />
       )}
 
-      <div className="flex flex-1 min-h-0 overflow-hidden">
-        {leftSidebarOpen && (
-          <ModulePalette
-            onQuickAdd={handleQuickAdd}
-            onOpenCustomModal={() => setCustomNodeModalOpen(true)}
-            onCollapse={() => setLeftSidebarOpen(false)}
+      <div className="relative flex flex-1 min-h-0 overflow-hidden">
+        {/* Backdrop for overlay drawers on mobile / tablet */}
+        {isCompactViewport && (leftSidebarOpen || (rightSidebarOpen && (selectedNode || selectedEdge))) && (
+          <div
+            aria-hidden="true"
+            onClick={() => {
+              setLeftSidebarOpen(false);
+              setRightSidebarOpen(false);
+            }}
+            className="absolute inset-0 z-20 bg-black/50"
           />
+        )}
+
+        {leftSidebarOpen && (
+          <div
+            className={
+              isCompactViewport
+                ? 'absolute inset-y-0 left-0 z-30 flex h-full max-w-[85vw]'
+                : 'flex h-full shrink-0'
+            }
+          >
+            <ModulePalette
+              onQuickAdd={handleQuickAdd}
+              onOpenCustomModal={() => setCustomNodeModalOpen(true)}
+              onCollapse={() => setLeftSidebarOpen(false)}
+            />
+          </div>
         )}
 
         <main
           ref={canvasWrapperRef}
           data-canvas-locked={isCanvasLocked ? 'true' : 'false'}
-          className="relative flex-1 h-full"
+          className="relative flex-1 min-w-0 h-full"
         >
           {/* Floating toggles when sidebars are hidden */}
           {!leftSidebarOpen && !IS_EMBED && (
             <button
               type="button"
-              onClick={() => setLeftSidebarOpen(true)}
-              className="schemal-hud absolute left-3 top-3 z-20 inline-flex items-center gap-1.5 rounded border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 px-3 py-1.5 text-xs font-medium text-neutral-700 dark:text-neutral-200 hover:border-blue-600 transition-colors"
+              onClick={() => {
+                if (isCompactViewport) setRightSidebarOpen(false);
+                setLeftSidebarOpen(true);
+              }}
+              className="schemal-hud absolute left-3 top-3 z-10 inline-flex min-h-[44px] lg:min-h-0 items-center gap-1.5 rounded border border-line bg-panel px-3.5 py-2 lg:px-3 lg:py-1.5 text-xs font-medium text-ink hover:border-accent transition-colors"
             >
-              <PanelLeftOpen className="h-3.5 w-3.5 text-neutral-500" />
+              <PanelLeftOpen className="h-4 w-4 lg:h-3.5 lg:w-3.5 text-ink-muted" aria-hidden="true" />
               Módulos
             </button>
           )}
@@ -1768,40 +1829,80 @@ function SchemalWorkspace() {
           {!rightSidebarOpen && !isFullscreen && (selectedNode || selectedEdge) && (
             <button
               type="button"
-              onClick={() => setRightSidebarOpen(true)}
-              className="schemal-hud absolute right-3 top-3 z-20 inline-flex items-center gap-1.5 rounded border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 px-3 py-1.5 text-xs font-medium text-neutral-700 dark:text-neutral-200 hover:border-blue-600 transition-colors"
+              onClick={() => {
+                if (isCompactViewport) setLeftSidebarOpen(false);
+                setRightSidebarOpen(true);
+              }}
+              className="schemal-hud absolute right-3 top-3 z-10 inline-flex min-h-[44px] lg:min-h-0 items-center gap-1.5 rounded border border-accent bg-panel px-3.5 py-2 lg:px-3 lg:py-1.5 text-xs font-medium text-ink hover:bg-elevated transition-colors"
             >
-              <PanelRightOpen className="h-3.5 w-3.5 text-neutral-500" />
+              <PanelRightOpen className="h-4 w-4 lg:h-3.5 lg:w-3.5 text-accent-text" aria-hidden="true" />
               Inspector
             </button>
           )}
 
+          {/* Empty canvas guide */}
+          {!IS_EMBED && activeProjectMeta && nodes.length === 0 && (
+            <div className="schemal-hud pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-4">
+              <div className="pointer-events-auto max-w-sm rounded-md border border-line bg-panel/95 p-5 text-left">
+                <h2 className="text-sm font-semibold text-ink">Lienzo vacío</h2>
+                <p className="mt-1.5 text-xs leading-relaxed text-ink-muted">
+                  Agrega componentes desde el panel de módulos o carga una plantilla base para empezar a conectar flujos.
+                </p>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (isCompactViewport) setRightSidebarOpen(false);
+                      setLeftSidebarOpen(true);
+                    }}
+                    className="inline-flex min-h-[44px] sm:min-h-0 items-center gap-1.5 rounded bg-accent px-3 py-2 sm:py-1.5 text-xs font-medium text-accent-fg hover:bg-accent-hover transition-colors"
+                  >
+                    <PanelLeftOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                    Abrir módulos
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void handleSelectTemplate(ARCHITECTURE_TEMPLATES[1]);
+                    }}
+                    className="inline-flex min-h-[44px] sm:min-h-0 items-center gap-1.5 rounded border border-line bg-elevated px-3 py-2 sm:py-1.5 text-xs font-medium text-ink hover:border-accent transition-colors"
+                  >
+                    <LayoutTemplate className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
+                    Cargar plantilla base
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* Fullscreen presentation HUD */}
           {isFullscreen && (
-            <div className="schemal-hud absolute right-3 top-3 z-20 flex items-center gap-1.5 rounded border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 p-1">
-              <span className="hidden sm:inline px-2 text-xs font-medium text-neutral-700 dark:text-neutral-200 max-w-[180px] truncate">
+            <div className="schemal-hud absolute right-3 top-3 z-20 flex items-center gap-1.5 rounded border border-line bg-panel p-1">
+              <span className="hidden sm:inline px-2 text-xs font-medium text-ink max-w-[180px] truncate">
                 {activeProjectMeta?.name ?? 'Schemal'}
               </span>
-              <div className="hidden sm:block h-4 w-px bg-neutral-200 dark:bg-neutral-800" />
+              <div className="hidden sm:block h-4 w-px bg-line" />
               <button
                 type="button"
                 onClick={() => setIsPlaying((p) => !p)}
                 title={isPlaying ? 'Pausar flujos' : 'Reanudar flujos'}
-                className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                aria-label={isPlaying ? 'Pausar flujos' : 'Reanudar flujos'}
+                className="inline-flex items-center gap-1 rounded px-2 py-1.5 text-xs font-medium text-ink hover:bg-elevated"
               >
                 {isPlaying ? (
-                  <Pause className="h-3.5 w-3.5 text-neutral-600 dark:text-neutral-300" />
+                  <Pause className="h-3.5 w-3.5 text-ink" />
                 ) : (
-                  <Play className="h-3.5 w-3.5 text-neutral-400" />
+                  <Play className="h-3.5 w-3.5 text-ink-muted" />
                 )}
               </button>
               <button
                 type="button"
                 onClick={() => reactFlow.fitView({ padding: 0.1, duration: 280 })}
                 title="Encuadrar diagrama completo"
-                className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                aria-label="Encuadrar diagrama completo"
+                className="inline-flex items-center gap-1 rounded px-2 py-1.5 text-xs font-medium text-ink hover:bg-elevated"
               >
-                <Scan className="h-3.5 w-3.5 text-neutral-500" />
+                <Scan className="h-3.5 w-3.5 text-ink-muted" />
                 <span className="hidden md:inline">Encuadrar</span>
               </button>
               <button
@@ -1810,32 +1911,34 @@ function SchemalWorkspace() {
                 title={
                   isCanvasLocked
                     ? 'Desbloquear edición del diagrama'
-                    : 'Bloquear elementos para desplazarse libremente'
+                    : 'Bloquear elementos para mover la vista'
                 }
-                className={`inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium transition-colors ${
+                aria-label={isCanvasLocked ? 'Desbloquear lienzo' : 'Bloquear lienzo'}
+                className={`inline-flex items-center gap-1 rounded px-2 py-1.5 text-xs font-medium transition-colors ${
                   isCanvasLocked
-                    ? 'bg-blue-600 text-white'
-                    : 'text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800'
+                    ? 'bg-accent text-accent-fg'
+                    : 'text-ink hover:bg-elevated'
                 }`}
               >
-                {isCanvasLocked ? <Lock className="h-3.5 w-3.5" /> : <LockOpen className="h-3.5 w-3.5 text-neutral-500" />}
+                {isCanvasLocked ? <Lock className="h-3.5 w-3.5" /> : <LockOpen className="h-3.5 w-3.5 text-ink-muted" />}
                 <span className="hidden md:inline">{isCanvasLocked ? 'Bloqueado' : 'Bloquear'}</span>
               </button>
               {!rightSidebarOpen && (selectedNode || selectedEdge) && (
                 <button
                   type="button"
                   onClick={() => setRightSidebarOpen(true)}
-                  title="Mostrar Inspector"
-                  className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                  title="Mostrar inspector"
+                  aria-label="Mostrar inspector"
+                  className="inline-flex items-center gap-1 rounded px-2 py-1.5 text-xs font-medium text-ink hover:bg-elevated"
                 >
-                  <PanelRightOpen className="h-3.5 w-3.5 text-neutral-500" />
+                  <PanelRightOpen className="h-3.5 w-3.5 text-ink-muted" />
                 </button>
               )}
               <button
                 type="button"
                 onClick={handleToggleFullscreen}
-                title="Salir de Pantalla Completa (Esc)"
-                className="inline-flex items-center gap-1.5 rounded bg-blue-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-blue-700"
+                title="Salir de pantalla completa (Esc)"
+                className="inline-flex items-center gap-1.5 rounded bg-accent px-2.5 py-1.5 text-xs font-medium text-accent-fg hover:bg-accent-hover"
               >
                 <Minimize2 className="h-3.5 w-3.5" />
                 Salir
@@ -1847,8 +1950,8 @@ function SchemalWorkspace() {
             <button
               type="button"
               onClick={handleToggleFullscreen}
-              title="Ver en Pantalla Completa"
-              className="schemal-hud absolute bottom-4 right-4 z-10 hidden sm:inline-flex items-center gap-1.5 rounded border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 px-2.5 py-1.5 text-[11px] font-medium text-neutral-600 dark:text-neutral-300 hover:border-blue-600 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+              title="Ver en pantalla completa"
+              className="schemal-hud absolute bottom-4 right-4 z-10 hidden sm:inline-flex items-center gap-1.5 rounded border border-line bg-panel px-2.5 py-1.5 text-[11px] font-medium text-ink-muted hover:border-accent hover:text-ink transition-colors"
               style={{ right: 16, bottom: 174 }}
             >
               <Maximize2 className="h-3.5 w-3.5" />
@@ -1857,11 +1960,11 @@ function SchemalWorkspace() {
           )}
 
           {interactionMode === 'connect' && !isFullscreen && (
-            <div className="schemal-hud absolute left-1/2 top-3 z-20 -translate-x-1/2 flex items-center gap-2.5 rounded border border-blue-600 bg-white dark:bg-neutral-950 px-3 py-1.5 text-xs text-neutral-800 dark:text-neutral-100">
-              <span>
+            <div className="schemal-hud absolute left-1/2 top-16 lg:top-3 z-10 -translate-x-1/2 flex max-w-[calc(100vw-24px)] items-center gap-2.5 rounded border border-accent bg-panel px-3 py-1.5 text-xs text-ink">
+              <span className="truncate">
                 {connectSourceId
-                  ? 'Ahora haz clic en el nodo destino para unirlos'
-                  : 'Modo Conectar: haz clic en el nodo origen'}
+                  ? 'Haz clic en el nodo de destino para conectarlos'
+                  : 'Modo conectar: haz clic en el nodo de origen'}
               </span>
               <button
                 type="button"
@@ -1869,21 +1972,21 @@ function SchemalWorkspace() {
                   setInteractionMode('move');
                   setConnectSourceId(null);
                 }}
-                className="rounded border border-neutral-200 dark:border-neutral-800 px-2 py-0.5 text-[11px] font-medium text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                className="shrink-0 rounded border border-line px-2 py-0.5 text-[11px] font-medium text-ink-muted hover:bg-elevated hover:text-ink"
               >
-                Listo
+                Terminar
               </button>
             </div>
           )}
 
           {interactionMode === 'pan' && !isFullscreen && (
-            <div className="schemal-hud absolute left-1/2 top-3 z-20 -translate-x-1/2 flex items-center gap-2.5 rounded border border-blue-600 bg-white dark:bg-neutral-950 px-3 py-1.5 text-xs text-neutral-800 dark:text-neutral-100">
-              <Lock className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
-              <span>Pantalla bloqueada: arrastra libremente sin mover elementos</span>
+            <div className="schemal-hud absolute left-1/2 top-16 lg:top-3 z-10 -translate-x-1/2 flex max-w-[calc(100vw-24px)] items-center gap-2.5 rounded border border-accent bg-panel px-3 py-1.5 text-xs text-ink">
+              <Lock className="h-3.5 w-3.5 text-accent-text shrink-0" />
+              <span className="truncate">Lienzo bloqueado: arrastra para mover la vista sin mover nodos</span>
               <button
                 type="button"
                 onClick={() => setInteractionMode('move')}
-                className="inline-flex items-center gap-1 rounded border border-neutral-200 dark:border-neutral-800 px-2 py-0.5 text-[11px] font-medium text-neutral-600 dark:text-neutral-300 hover:border-blue-600 hover:text-blue-600 dark:hover:text-blue-400"
+                className="shrink-0 inline-flex items-center gap-1 rounded border border-line px-2 py-0.5 text-[11px] font-medium text-ink-muted hover:border-accent hover:text-ink"
               >
                 <LockOpen className="h-3 w-3" />
                 Desbloquear
@@ -1947,7 +2050,7 @@ function SchemalWorkspace() {
                 }
                 setSelectedNodeId(node.id);
                 setSelectedEdgeId(null);
-                if (!isFullscreen) setRightSidebarOpen(true);
+                if (!isFullscreen && !isCompactViewport) setRightSidebarOpen(true);
               }}
               onEdgeClick={(_e, edge) => {
                 if (isCanvasLocked) return;
@@ -1971,36 +2074,44 @@ function SchemalWorkspace() {
             <Background
               variant={BackgroundVariant.Dots}
               gap={20}
-              size={1.1}
-              color={theme === 'dark' ? '#262626' : '#d4d4d4'}
+              size={1.2}
+              color={theme === 'dark' ? '#2c3340' : '#c6cfdb'}
             />
             <Controls
               showInteractive={false}
-              className="!bg-white dark:!bg-neutral-950 !border !border-neutral-200 dark:!border-neutral-800 !rounded !shadow-none"
+              className="!bg-panel !border !border-line !rounded !shadow-none"
             />
             {!IS_EMBED && <MiniMap
               pannable
               zoomable
-              className="!bg-white dark:!bg-neutral-950 !border !border-neutral-200 dark:!border-neutral-800 !rounded"
-              nodeColor={(n) => String((n.data as { color?: string })?.color ?? '#2563eb')}
+              className="hidden sm:block !bg-panel !border !border-line !rounded"
+              nodeColor={(n) => String((n.data as { color?: string })?.color ?? '#0e7490')}
             />}
             </ReactFlow>
           </EdgeEditingContext.Provider>
         </main>
 
         {rightSidebarOpen && (selectedNode || selectedEdge) && (
-          <InspectorPanel
-            selectedNode={selectedNode}
-            selectedEdge={selectedEdge}
-            focusNodeId={focusNodeId}
-            onUpdateNodeData={handleUpdateNodeData}
-            onUpdateEdgeData={handleUpdateEdgeData}
-            onDeleteNode={handleDeleteNode}
-            onDuplicateNode={handleDuplicateNode}
-            onDeleteEdge={handleDeleteEdge}
-            onToggleFocusNode={setFocusNodeId}
-            onCollapse={() => setRightSidebarOpen(false)}
-          />
+          <div
+            className={
+              isCompactViewport
+                ? 'absolute inset-y-0 right-0 z-30 flex h-full max-w-[88vw]'
+                : 'flex h-full shrink-0'
+            }
+          >
+            <InspectorPanel
+              selectedNode={selectedNode}
+              selectedEdge={selectedEdge}
+              focusNodeId={focusNodeId}
+              onUpdateNodeData={handleUpdateNodeData}
+              onUpdateEdgeData={handleUpdateEdgeData}
+              onDeleteNode={handleDeleteNode}
+              onDuplicateNode={handleDuplicateNode}
+              onDeleteEdge={handleDeleteEdge}
+              onToggleFocusNode={setFocusNodeId}
+              onCollapse={() => setRightSidebarOpen(false)}
+            />
+          </div>
         )}
       </div>
 

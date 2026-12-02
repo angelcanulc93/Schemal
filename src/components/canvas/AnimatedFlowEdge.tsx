@@ -91,12 +91,12 @@ export const AnimatedFlowEdge = memo(function AnimatedFlowEdge({
   const pathOffset = data?.pathOffset ?? 20;
   const labelPosition = data?.labelPosition ?? 0.5;
 
-  const baseColor = isBlocked ? '#e11d48' : isDegraded ? '#d97706' : data?.color ?? '#2563eb';
+  const baseColor = isBlocked ? '#e11d48' : isDegraded ? '#d97706' : data?.color ?? '#0e7490';
   const returnColor = isBlocked
     ? '#fb7185'
     : isDegraded
     ? '#fbbf24'
-    : data?.returnColor ?? '#525252';
+    : data?.returnColor ?? '#64748b';
 
   const isSimulationPaused = Boolean((data as Record<string, unknown> | undefined)?.paused);
   const speedMultiplier = Number((data as Record<string, unknown> | undefined)?.speedMultiplier ?? 1);
@@ -399,13 +399,12 @@ export const AnimatedFlowEdge = memo(function AnimatedFlowEdge({
               <circle r={11} fill="transparent" />
               <circle
                 r={5.5}
-                fill="#ffffff"
-                stroke="#2563eb"
+                fill="var(--surface-raised)"
+                stroke="#0e7490"
                 strokeWidth={1.5}
-                className="dark:fill-neutral-900"
               />
-              <line x1={-2.5} y1={0} x2={2.5} y2={0} stroke="#2563eb" strokeWidth={1.3} />
-              <line x1={0} y1={-2.5} x2={0} y2={2.5} stroke="#2563eb" strokeWidth={1.3} />
+              <line x1={-2.5} y1={0} x2={2.5} y2={0} stroke="#0e7490" strokeWidth={1.3} />
+              <line x1={0} y1={-2.5} x2={0} y2={2.5} stroke="#0e7490" strokeWidth={1.3} />
             </g>
           ))}
 
@@ -427,10 +426,10 @@ export const AnimatedFlowEdge = memo(function AnimatedFlowEdge({
               }}
             >
               <title>
-                Arrastra para ajustar ruta (Shift = libre) · Doble clic o clic derecho para quitar
+                Arrastra para ajustar la ruta (Shift para mover libremente). Doble clic o clic derecho para quitar.
               </title>
               <circle r={12} fill="transparent" />
-              <circle r={5.5} fill="#2563eb" stroke="#ffffff" strokeWidth={1.75} />
+              <circle r={5.5} fill="#0e7490" stroke="#ffffff" strokeWidth={1.75} />
             </g>
           ))}
         </g>
@@ -465,30 +464,30 @@ export const AnimatedFlowEdge = memo(function AnimatedFlowEdge({
                   <div
                     className={`flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[10px] font-medium whitespace-nowrap transition-colors ${
                       selected
-                        ? 'border-blue-600 bg-blue-50 dark:bg-neutral-900 text-blue-700 dark:text-blue-400'
-                        : 'border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-700 dark:text-neutral-300'
+                        ? 'border-accent bg-elevated text-accent-text'
+                        : 'border-line bg-elevated text-ink'
                     }`}
                   >
                     <span
                       className="h-1.5 w-1.5 shrink-0 rounded-full"
                       style={{ backgroundColor: baseColor }}
                     />
-                    <ArrowRight className="h-2.5 w-2.5 text-neutral-400" />
+                    <ArrowRight className="h-2.5 w-2.5 text-ink-muted" />
                     <span>{data.label}</span>
                   </div>
                 )}
                 <div
                   className={`flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[10px] font-medium whitespace-nowrap transition-colors ${
                     selected
-                      ? 'border-blue-600 bg-blue-50 dark:bg-neutral-900 text-blue-700 dark:text-blue-400'
-                      : 'border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-700 dark:text-neutral-300'
+                      ? 'border-accent bg-elevated text-accent-text'
+                      : 'border-line bg-elevated text-ink'
                   }`}
                 >
                   <span
                     className="h-1.5 w-1.5 shrink-0 rounded-full"
                     style={{ backgroundColor: returnColor }}
                   />
-                  <ArrowRight className="h-2.5 w-2.5 rotate-180 text-neutral-400" />
+                  <ArrowRight className="h-2.5 w-2.5 rotate-180 text-ink-muted" />
                   <span>{data.returnLabel}</span>
                 </div>
               </>
@@ -496,16 +495,16 @@ export const AnimatedFlowEdge = memo(function AnimatedFlowEdge({
               <div
                 className={`flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[10px] font-medium whitespace-nowrap transition-colors ${
                   selected
-                    ? 'border-blue-600 bg-blue-50 dark:bg-neutral-900 text-blue-700 dark:text-blue-400'
-                    : 'border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-700 dark:text-neutral-300'
+                    ? 'border-accent bg-elevated text-accent-text'
+                    : 'border-line bg-elevated text-ink'
                 }`}
               >
                 {direction === 'bidirectional' && (
-                  <ArrowLeftRight className="h-2.5 w-2.5 text-neutral-400" />
+                  <ArrowLeftRight className="h-2.5 w-2.5 text-ink-muted" />
                 )}
-                {direction === 'forward' && <ArrowRight className="h-2.5 w-2.5 text-neutral-400" />}
+                {direction === 'forward' && <ArrowRight className="h-2.5 w-2.5 text-ink-muted" />}
                 {direction === 'backward' && (
-                  <ArrowRight className="h-2.5 w-2.5 rotate-180 text-neutral-400" />
+                  <ArrowRight className="h-2.5 w-2.5 rotate-180 text-ink-muted" />
                 )}
                 <span>{data?.label || data?.returnLabel}</span>
               </div>

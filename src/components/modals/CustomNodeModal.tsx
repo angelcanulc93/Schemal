@@ -10,15 +10,23 @@ interface CustomNodeModalProps {
   onCreate: (item: CatalogItem) => void;
 }
 
-const COLORS = ['#2563eb', '#525252', '#0284c7', '#16a34a', '#d97706', '#dc2626', '#0d9488'];
+const COLORS = [
+  { hex: '#0e7490', name: 'Cian técnico' },
+  { hex: '#64748b', name: 'Gris pizarra' },
+  { hex: '#0284c7', name: 'Azul cielo' },
+  { hex: '#16a34a', name: 'Verde' },
+  { hex: '#d97706', name: 'Ámbar' },
+  { hex: '#dc2626', name: 'Rojo' },
+  { hex: '#0d9488', name: 'Verde azulado' },
+];
 
 export function CustomNodeModal({ open, onClose, onCreate }: CustomNodeModalProps) {
-  const [label, setLabel] = useState('Servicio Custom');
-  const [subtitle, setSubtitle] = useState('Microservicio / Módulo');
+  const [label, setLabel] = useState('Servicio personalizado');
+  const [subtitle, setSubtitle] = useState('Microservicio o módulo');
   const [port, setPort] = useState('');
   const [category, setCategory] = useState<ModuleCategory>('backend');
   const [iconKey, setIconKey] = useState<string>('server');
-  const [color, setColor] = useState('#2563eb');
+  const [color, setColor] = useState('#0e7490');
 
   useEffect(() => {
     if (!open) return;
@@ -38,7 +46,7 @@ export function CustomNodeModal({ open, onClose, onCreate }: CustomNodeModalProp
       id: `custom-${Date.now()}`,
       techName: label.trim(),
       defaultLabel: label.trim(),
-      defaultSubtitle: subtitle.trim() || 'Componente Custom',
+      defaultSubtitle: subtitle.trim() || 'Componente personalizado',
       category,
       iconKind: 'generic',
       iconKey,
@@ -46,44 +54,47 @@ export function CustomNodeModal({ open, onClose, onCreate }: CustomNodeModalProp
       nodeType: category === 'containers' ? 'groupNode' : 'techNode',
       defaultPort: port.trim() || undefined,
     });
-    setLabel('Servicio Custom');
-    setSubtitle('Microservicio / Módulo');
+    setLabel('Servicio personalizado');
+    setSubtitle('Microservicio o módulo');
     setPort('');
     onClose();
   };
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-950/50 p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="custom-node-modal-title"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
       <form
         onSubmit={handleSubmit}
-        className="flex max-h-[90vh] w-full max-w-md flex-col rounded-md border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 shadow-sm overflow-hidden"
+        className="flex max-h-[90vh] w-full max-w-md flex-col rounded-md border border-line bg-panel shadow-md overflow-hidden"
       >
-        <div className="flex shrink-0 items-center justify-between border-b border-neutral-200 dark:border-neutral-800 px-5 py-4">
+        <div className="flex shrink-0 items-center justify-between border-b border-line px-5 py-4">
           <div className="flex items-center gap-2">
-            <Plus className="h-4 w-4 text-neutral-500" />
-            <h3 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
-              Crear Componente Personalizado
+            <Plus className="h-4 w-4 text-ink-muted" aria-hidden="true" />
+            <h3 id="custom-node-modal-title" className="text-sm font-semibold text-ink">
+              Crear componente personalizado
             </h3>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Cerrar modal"
-            className="rounded p-1.5 text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+            aria-label="Cerrar ventana"
+            className="inline-flex min-h-[36px] min-w-[36px] sm:min-h-0 sm:min-w-0 items-center justify-center rounded p-1.5 text-ink-muted hover:bg-elevated hover:text-ink"
           >
-            <X className="h-4 w-4" />
+            <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
         <div className="overflow-y-auto p-5 space-y-4">
           <div className="grid grid-cols-3 gap-2">
             <div className="col-span-2">
-              <label className="mb-1 block text-[11px] font-medium text-neutral-500 dark:text-neutral-400">
+              <label className="mb-1 block text-[11px] font-medium text-ink-muted">
                 Nombre del componente
               </label>
               <input
@@ -91,11 +102,11 @@ export function CustomNodeModal({ open, onClose, onCreate }: CustomNodeModalProp
                 required
                 value={label}
                 onChange={(e) => setLabel(e.target.value)}
-                className="w-full rounded border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 px-3 py-1.5 text-xs text-neutral-900 dark:text-neutral-100 focus:border-blue-600 focus:outline-none"
+                className="w-full rounded border border-line bg-canvas px-3 py-1.5 text-xs text-ink focus:border-accent focus:outline-none"
               />
             </div>
             <div>
-              <label className="mb-1 block text-[11px] font-medium text-neutral-500 dark:text-neutral-400">
+              <label className="mb-1 block text-[11px] font-medium text-ink-muted">
                 Puerto
               </label>
               <input
@@ -103,31 +114,31 @@ export function CustomNodeModal({ open, onClose, onCreate }: CustomNodeModalProp
                 placeholder="8080"
                 value={port}
                 onChange={(e) => setPort(e.target.value)}
-                className="w-full rounded border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 px-2.5 py-1.5 font-mono text-xs text-neutral-900 dark:text-neutral-100 focus:border-blue-600 focus:outline-none"
+                className="w-full rounded border border-line bg-canvas px-2.5 py-1.5 font-mono text-xs text-ink focus:border-accent focus:outline-none"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label className="mb-1 block text-[11px] font-medium text-neutral-500 dark:text-neutral-400">
-                Subtítulo / Tecnología
+              <label className="mb-1 block text-[11px] font-medium text-ink-muted">
+                Subtítulo o tecnología
               </label>
               <input
                 type="text"
                 value={subtitle}
                 onChange={(e) => setSubtitle(e.target.value)}
-                className="w-full rounded border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 px-3 py-1.5 text-xs text-neutral-900 dark:text-neutral-100 focus:border-blue-600 focus:outline-none"
+                className="w-full rounded border border-line bg-canvas px-3 py-1.5 text-xs text-ink focus:border-accent focus:outline-none"
               />
             </div>
             <div>
-              <label className="mb-1 block text-[11px] font-medium text-neutral-500 dark:text-neutral-400">
-                Módulo
+              <label className="mb-1 block text-[11px] font-medium text-ink-muted">
+                Categoría
               </label>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value as ModuleCategory)}
-                className="w-full rounded border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 px-2.5 py-1.5 text-xs text-neutral-900 dark:text-neutral-100 focus:border-blue-600 focus:outline-none"
+                className="w-full rounded border border-line bg-canvas px-2.5 py-1.5 text-xs text-ink focus:border-accent focus:outline-none"
               >
                 {MODULE_CATEGORIES.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -139,8 +150,8 @@ export function CustomNodeModal({ open, onClose, onCreate }: CustomNodeModalProp
           </div>
 
           <div>
-            <label className="mb-1.5 block text-[11px] font-medium text-neutral-500 dark:text-neutral-400">
-              Icono
+            <label className="mb-1.5 block text-[11px] font-medium text-ink-muted">
+              Ícono
             </label>
             <div className="grid grid-cols-6 gap-1.5 max-h-36 overflow-y-auto p-0.5">
               {GENERIC_ICON_OPTIONS.map((opt) => (
@@ -148,11 +159,12 @@ export function CustomNodeModal({ open, onClose, onCreate }: CustomNodeModalProp
                   key={opt.key}
                   type="button"
                   title={opt.label}
+                  aria-label={opt.label}
                   onClick={() => setIconKey(opt.key)}
                   className={`flex h-9 items-center justify-center rounded border transition-colors ${
                     iconKey === opt.key
-                      ? 'border-blue-600 bg-blue-600/10'
-                      : 'border-neutral-200 dark:border-neutral-800 hover:bg-neutral-100 dark:hover:bg-neutral-900'
+                      ? 'border-accent bg-accent-soft'
+                      : 'border-line hover:bg-elevated'
                   }`}
                 >
                   <TechIcon iconKind="generic" iconKey={opt.key} color={color} className="h-4 w-4" />
@@ -162,39 +174,41 @@ export function CustomNodeModal({ open, onClose, onCreate }: CustomNodeModalProp
           </div>
 
           <div>
-            <label className="mb-1.5 block text-[11px] font-medium text-neutral-500 dark:text-neutral-400">
+            <label className="mb-1.5 block text-[11px] font-medium text-ink-muted">
               Color
             </label>
             <div className="flex gap-2">
               {COLORS.map((c) => (
                 <button
-                  key={c}
+                  key={c.hex}
                   type="button"
-                  onClick={() => setColor(c)}
-                  className={`h-5 w-5 rounded-full border ${
-                    color === c
-                      ? 'scale-110 border-neutral-900 dark:border-white ring-1 ring-blue-600'
+                  title={c.name}
+                  aria-label={`Color ${c.name}`}
+                  onClick={() => setColor(c.hex)}
+                  className={`h-6 w-6 rounded-full border ${
+                    color === c.hex
+                      ? 'scale-110 border-ink ring-1 ring-accent'
                       : 'border-transparent'
                   }`}
-                  style={{ backgroundColor: c }}
+                  style={{ backgroundColor: c.hex }}
                 />
               ))}
             </div>
           </div>
 
-          <div className="flex justify-end gap-2 border-t border-neutral-200 dark:border-neutral-800 pt-3">
+          <div className="flex justify-end gap-2 border-t border-line pt-3">
             <button
               type="button"
               onClick={onClose}
-              className="rounded border border-neutral-200 dark:border-neutral-800 px-3 py-1.5 text-xs font-medium text-neutral-600 dark:text-neutral-300"
+              className="min-h-[38px] sm:min-h-0 rounded border border-line px-3 py-1.5 text-xs font-medium text-ink-muted hover:bg-elevated hover:text-ink"
             >
               Cancelar
             </button>
             <button
               type="submit"
-              className="rounded bg-blue-600 px-4 py-1.5 text-xs font-medium text-white hover:bg-blue-700"
+              className="min-h-[38px] sm:min-h-0 rounded bg-accent px-4 py-1.5 text-xs font-medium text-accent-fg hover:bg-accent-hover"
             >
-              Agregar al Lienzo
+              Agregar al lienzo
             </button>
           </div>
         </div>

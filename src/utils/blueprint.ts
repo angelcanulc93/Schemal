@@ -288,7 +288,7 @@ export function buildProjectFromBlueprint(blueprint: ArchitectureBlueprint): Arc
       data: {
         label: zone.label || zone.id,
         subtitle: zone.subtitle,
-        color: zone.color || '#6366f1',
+        color: zone.color || '#0e7490',
         category: 'containers',
       },
     });
@@ -357,8 +357,8 @@ export function buildProjectFromBlueprint(blueprint: ArchitectureBlueprint): Arc
         ...(conn.returnProtocol ? { returnLabel: conn.returnProtocol } : {}),
         direction: conn.direction || 'forward',
         speed: conn.speed || 'normal',
-        color: conn.color || '#6366f1',
-        returnColor: conn.returnColor || '#22d3ee',
+        color: conn.color || '#0e7490',
+        returnColor: conn.returnColor || '#64748b',
         dashed: Boolean(conn.dashed),
         pathType: conn.pathType || 'smoothstep',
         ...(Array.isArray(conn.waypoints) && conn.waypoints.length > 0

@@ -1372,7 +1372,7 @@ export const ARCHITECTURE_TEMPLATES: ArchitectureTemplate[] = [
         style: { width: 520, height: 390 },
         data: {
           label: 'Servidor IA On-Premise (DGX Spark)',
-          subtitle: 'Grace Blackwell · 128GB Unified',
+          subtitle: 'Grace Blackwell, 128 GB unificada',
           color: '#76B900',
           category: 'containers',
         },

@@ -40,35 +40,37 @@ export function ModulePalette({ onQuickAdd, onOpenCustomModal, onCollapse }: Mod
   };
 
   return (
-    <aside className="flex h-full w-72 shrink-0 flex-col border-r border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950">
-      <div className="border-b border-neutral-200 dark:border-neutral-800 p-3">
+    <aside className="flex h-full w-72 max-w-[85vw] shrink-0 flex-col border-r border-line bg-panel">
+      <div className="border-b border-line p-3">
         <div className="flex items-center justify-between mb-2.5 gap-2">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400 truncate">
-            Módulos y Tecnologías
-          </span>
+          <h2 className="text-xs font-semibold text-ink truncate">
+            Módulos y tecnologías
+          </h2>
           <button
             type="button"
             onClick={onCollapse}
-            title="Ocultar barra de Módulos"
-            className="rounded p-1 text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-700 dark:hover:text-neutral-200 transition-colors shrink-0"
+            title="Ocultar panel de módulos"
+            aria-label="Ocultar panel de módulos"
+            className="inline-flex min-h-[36px] min-w-[36px] lg:min-h-0 lg:min-w-0 items-center justify-center rounded p-1.5 lg:p-1 text-ink-muted hover:bg-elevated hover:text-ink transition-colors shrink-0"
           >
-            <PanelLeftClose className="h-3.5 w-3.5" />
+            <PanelLeftClose className="h-4 w-4 lg:h-3.5 lg:w-3.5" aria-hidden="true" />
           </button>
         </div>
 
         <div className="relative">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-neutral-400" />
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-muted" aria-hidden="true" />
           <input
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
+            aria-label="Buscar módulos y tecnologías"
             placeholder="Buscar PostgreSQL, Redis, .NET..."
-            className="w-full rounded border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 py-1.5 pl-8 pr-3 text-xs text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 focus:border-blue-600 focus:outline-none"
+            className="w-full rounded border border-line bg-canvas py-2 lg:py-1.5 pl-8 pr-3 text-xs text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none"
           />
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto divide-y divide-neutral-200 dark:divide-neutral-800">
+      <div className="flex-1 overflow-y-auto divide-y divide-line">
         {MODULE_CATEGORIES.map((category) => {
           const items = filteredItems.filter((i) => i.category === category.id);
           if (items.length === 0) return null;
@@ -79,15 +81,16 @@ export function ModulePalette({ onQuickAdd, onOpenCustomModal, onCollapse }: Mod
               <button
                 type="button"
                 onClick={() => toggleCategory(category.id)}
-                className="flex w-full items-center justify-between px-3 py-2.5 text-left hover:bg-neutral-50 dark:hover:bg-neutral-900/60 transition-colors"
+                aria-expanded={isOpen}
+                className="flex w-full min-h-[40px] lg:min-h-0 items-center justify-between px-3 py-2.5 text-left hover:bg-elevated/70 transition-colors"
               >
-                <span className="truncate text-xs font-medium text-neutral-700 dark:text-neutral-200">
+                <span className="truncate text-xs font-medium text-ink">
                   {category.label}
                 </span>
                 {isOpen ? (
-                  <ChevronDown className="h-3.5 w-3.5 text-neutral-400 shrink-0" />
+                  <ChevronDown className="h-3.5 w-3.5 text-ink-muted shrink-0" aria-hidden="true" />
                 ) : (
-                  <ChevronRight className="h-3.5 w-3.5 text-neutral-400 shrink-0" />
+                  <ChevronRight className="h-3.5 w-3.5 text-ink-muted shrink-0" aria-hidden="true" />
                 )}
               </button>
 
@@ -101,7 +104,7 @@ export function ModulePalette({ onQuickAdd, onOpenCustomModal, onCollapse }: Mod
                       onDragStart={(e) => handleDragStart(e, item)}
                       onClick={() => onQuickAdd(item)}
                       title={`Arrastra al lienzo o haz clic para agregar: ${item.techName}`}
-                      className="group flex items-center gap-2 rounded border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900/50 px-2 py-1.5 text-left hover:border-blue-600 dark:hover:border-blue-500 transition-colors cursor-grab active:cursor-grabbing"
+                      className="group flex min-h-[38px] lg:min-h-0 items-center gap-2 rounded border border-line bg-elevated px-2 py-1.5 text-left hover:border-accent transition-colors cursor-grab active:cursor-grabbing"
                     >
                       <TechIcon
                         iconKind={item.iconKind}
@@ -109,7 +112,7 @@ export function ModulePalette({ onQuickAdd, onOpenCustomModal, onCollapse }: Mod
                         color={item.color}
                         className="h-4 w-4 shrink-0"
                       />
-                      <span className="min-w-0 flex-1 truncate text-[11px] font-medium text-neutral-700 dark:text-neutral-200">
+                      <span className="min-w-0 flex-1 truncate text-[11px] font-medium text-ink">
                         {item.techName}
                       </span>
                     </button>
@@ -121,20 +124,29 @@ export function ModulePalette({ onQuickAdd, onOpenCustomModal, onCollapse }: Mod
         })}
 
         {filteredItems.length === 0 && (
-          <div className="py-10 text-center text-xs text-neutral-400">
-            Sin resultados para &ldquo;{query}&rdquo;.
+          <div className="px-4 py-8 text-center space-y-2">
+            <p className="text-xs text-ink-muted">
+              No hay módulos que coincidan con &quot;{query}&quot;.
+            </p>
+            <button
+              type="button"
+              onClick={() => setQuery('')}
+              className="rounded border border-line bg-elevated px-2.5 py-1 text-xs font-medium text-ink hover:border-accent"
+            >
+              Limpiar búsqueda
+            </button>
           </div>
         )}
       </div>
 
-      <div className="border-t border-neutral-200 dark:border-neutral-800 p-2.5">
+      <div className="border-t border-line p-2.5">
         <button
           type="button"
           onClick={onOpenCustomModal}
-          className="flex w-full items-center justify-center gap-1.5 rounded border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 py-2 text-xs font-medium text-neutral-700 dark:text-neutral-200 hover:border-blue-600 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+          className="flex min-h-[44px] lg:min-h-0 w-full items-center justify-center gap-1.5 rounded border border-line bg-elevated py-2 text-xs font-medium text-ink hover:border-accent hover:text-accent-text transition-colors"
         >
-          <Plus className="h-3.5 w-3.5" />
-          Crear Componente Custom
+          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+          Crear componente personalizado
         </button>
       </div>
     </aside>

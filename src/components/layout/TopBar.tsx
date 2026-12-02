@@ -95,28 +95,28 @@ export function TopBar({
       onScroll={() => {
         if (templatesOpen) setTemplatesOpen(false);
       }}
-      className="relative z-30 flex h-13 shrink-0 items-center justify-between gap-2 border-b border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 px-3 py-2 overflow-x-auto"
+      className="relative z-30 flex min-h-[52px] shrink-0 items-center justify-between gap-2 border-b border-line bg-panel px-3 py-2 overflow-x-auto"
     >
       {/* Left: Brand + Project Name + Save State */}
-      <div className="flex items-center gap-2 min-w-0 flex-1 max-w-[260px]">
-        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded border border-neutral-200 dark:border-neutral-800 bg-neutral-900 dark:bg-neutral-100 text-white dark:text-neutral-900">
-          <Workflow className="h-3.5 w-3.5" />
+      <div className="flex shrink-0 items-center gap-2 xl:min-w-0 xl:flex-1 xl:max-w-[260px]">
+        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded border border-accent/40 bg-accent text-accent-fg">
+          <Workflow className="h-3.5 w-3.5" aria-hidden="true" />
         </div>
-        <span className="hidden xl:inline shrink-0 text-sm font-semibold tracking-tight text-neutral-900 dark:text-neutral-100">
+        <span className="hidden xl:inline shrink-0 text-sm font-semibold tracking-tight text-ink">
           Schemal
         </span>
 
-        <span className="hidden xl:inline shrink-0 text-neutral-300 dark:text-neutral-700">/</span>
+        <span className="hidden xl:inline shrink-0 text-line">/</span>
 
         <input
           type="text"
           value={projectName}
           onChange={(e) => onRenameProject(e.target.value)}
           aria-label="Nombre del proyecto"
-          className="min-w-[80px] w-full truncate rounded border border-transparent bg-transparent px-1.5 py-1 text-xs font-medium text-neutral-800 dark:text-neutral-100 hover:border-neutral-200 dark:hover:border-neutral-800 focus:border-blue-600 focus:bg-white dark:focus:bg-neutral-900 focus:outline-none"
+          className="min-w-[84px] w-full truncate rounded border border-transparent bg-transparent px-1.5 py-1 text-xs font-medium text-ink hover:border-line focus:border-accent focus:bg-elevated focus:outline-none"
         />
 
-        <span className="hidden 2xl:inline shrink-0 text-[11px] font-mono text-neutral-400 dark:text-neutral-500">
+        <span className="hidden 2xl:inline shrink-0 text-[11px] text-ink-muted">
           {saveStatus === 'saving' ? 'Guardando...' : 'Guardado'}
         </span>
       </div>
@@ -126,9 +126,11 @@ export function TopBar({
         <button
           type="button"
           onClick={onOpenProjects}
-          className="inline-flex items-center gap-1.5 rounded border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 px-2.5 py-1.5 text-xs font-medium text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
+          title="Abrir proyectos guardados"
+          aria-label="Proyectos guardados"
+          className="inline-flex min-h-[36px] sm:min-h-0 items-center gap-1.5 rounded border border-line bg-elevated px-2.5 py-1.5 text-xs font-medium text-ink hover:border-accent transition-colors"
         >
-          <FolderOpen className="h-3.5 w-3.5 text-neutral-500 dark:text-neutral-400" />
+          <FolderOpen className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
           <span className="hidden lg:inline">Proyectos</span>
         </button>
 
@@ -138,6 +140,8 @@ export function TopBar({
             type="button"
             aria-haspopup="menu"
             aria-expanded={templatesOpen}
+            aria-label="Plantillas de arquitectura"
+            title="Cargar una plantilla de arquitectura"
             onClick={(e) => {
               const rect = e.currentTarget.getBoundingClientRect();
               const menuWidth = 320;
@@ -147,11 +151,11 @@ export function TopBar({
               });
               setTemplatesOpen((v) => !v);
             }}
-            className="inline-flex items-center gap-1.5 rounded border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 px-2.5 py-1.5 text-xs font-medium text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
+            className="inline-flex min-h-[36px] sm:min-h-0 items-center gap-1.5 rounded border border-line bg-elevated px-2.5 py-1.5 text-xs font-medium text-ink hover:border-accent transition-colors"
           >
-            <LayoutTemplate className="h-3.5 w-3.5 text-neutral-500 dark:text-neutral-400" />
+            <LayoutTemplate className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
             <span className="hidden lg:inline">Plantillas</span>
-            <ChevronDown className="h-3 w-3 text-neutral-400" />
+            <ChevronDown className="h-3 w-3 text-ink-muted" aria-hidden="true" />
           </button>
 
           {templatesOpen && templatesAnchor && (
@@ -163,30 +167,32 @@ export function TopBar({
               <div
                 role="menu"
                 style={{ top: templatesAnchor.top, left: templatesAnchor.left, maxHeight: `calc(100vh - ${templatesAnchor.top + 16}px)` }}
-                className="fixed z-50 w-80 overflow-y-auto rounded-md border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 p-1 shadow-sm">
-                <div className="px-2.5 py-1.5 text-[10px] font-mono uppercase tracking-wider text-neutral-400 border-b border-neutral-200 dark:border-neutral-800">
+                className="fixed z-50 w-80 max-w-[calc(100vw-16px)] overflow-y-auto rounded-md border border-line bg-panel p-1 shadow-md"
+              >
+                <div className="px-2.5 py-1.5 text-xs font-medium text-ink-muted border-b border-line">
                   Cargar arquitectura base
                 </div>
-                <div className="divide-y divide-neutral-100 dark:divide-neutral-900">
+                <div className="divide-y divide-line">
                   {ARCHITECTURE_TEMPLATES.map((tpl) => (
                     <button
                       key={tpl.id}
                       type="button"
+                      role="menuitem"
                       onClick={() => {
                         onSelectTemplate(tpl);
                         setTemplatesOpen(false);
                       }}
-                      className="flex w-full flex-col gap-0.5 px-2.5 py-2 text-left hover:bg-neutral-100 dark:hover:bg-neutral-900 transition-colors"
+                      className="flex w-full flex-col gap-0.5 px-2.5 py-2 text-left hover:bg-elevated transition-colors"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-medium text-neutral-900 dark:text-neutral-100">
+                        <span className="text-xs font-medium text-ink">
                           {tpl.name}
                         </span>
-                        <span className="shrink-0 font-mono text-[10px] text-neutral-500 dark:text-neutral-400">
+                        <span className="shrink-0 text-[11px] text-ink-muted">
                           {tpl.level}
                         </span>
                       </div>
-                      <span className="text-[11px] text-neutral-500 dark:text-neutral-400 line-clamp-2">
+                      <span className="text-[11px] text-ink-muted line-clamp-2">
                         {tpl.description}
                       </span>
                     </button>
@@ -197,52 +203,58 @@ export function TopBar({
           )}
         </div>
 
-        <div className="mx-0.5 h-4 w-px bg-neutral-200 dark:bg-neutral-800" />
+        <div className="mx-0.5 h-4 w-px bg-line" />
 
         {/* Move vs Connect vs Lock/Pan mode */}
-        <div className="flex items-center rounded border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 p-0.5">
+        <div className="flex items-center rounded border border-line bg-canvas p-0.5">
           <button
             type="button"
             onClick={() => onChangeInteractionMode('move')}
-            title="Modo Mover y Seleccionar"
-            className={`inline-flex items-center gap-1 rounded-sm px-2 py-1 text-xs font-medium transition-colors ${
+            title="Mover y seleccionar"
+            aria-label="Mover y seleccionar"
+            aria-pressed={interactionMode === 'move'}
+            className={`inline-flex min-h-[32px] sm:min-h-0 items-center gap-1 rounded-sm px-2 py-1 text-xs font-medium transition-colors ${
               interactionMode === 'move'
-                ? 'bg-blue-600 text-white'
-                : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100'
+                ? 'bg-accent text-accent-fg'
+                : 'text-ink-muted hover:text-ink'
             }`}
           >
-            <MousePointer2 className="h-3 w-3" />
+            <MousePointer2 className="h-3.5 w-3.5 sm:h-3 sm:w-3" aria-hidden="true" />
             <span className="hidden md:inline">Mover</span>
           </button>
           <button
             type="button"
             onClick={() => onChangeInteractionMode('connect')}
-            title="Modo Conectar (clic en nodo origen y luego en nodo destino)"
-            className={`inline-flex items-center gap-1 rounded-sm px-2 py-1 text-xs font-medium transition-colors ${
+            title="Conectar nodos (clic en origen y luego en destino)"
+            aria-label="Conectar nodos"
+            aria-pressed={interactionMode === 'connect'}
+            className={`inline-flex min-h-[32px] sm:min-h-0 items-center gap-1 rounded-sm px-2 py-1 text-xs font-medium transition-colors ${
               interactionMode === 'connect'
-                ? 'bg-blue-600 text-white'
-                : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100'
+                ? 'bg-accent text-accent-fg'
+                : 'text-ink-muted hover:text-ink'
             }`}
           >
-            <Spline className="h-3 w-3" />
+            <Spline className="h-3.5 w-3.5 sm:h-3 sm:w-3" aria-hidden="true" />
             <span className="hidden md:inline">Conectar</span>
           </button>
           <button
             type="button"
             onClick={() => onChangeInteractionMode(interactionMode === 'pan' ? 'move' : 'pan')}
-            title="Bloquear pantalla para desplazarse libremente sin mover elementos (tecla L)"
-            className={`inline-flex items-center gap-1 rounded-sm px-2 py-1 text-xs font-medium transition-colors ${
+            title="Bloquear nodos para mover solo la vista (tecla L)"
+            aria-label="Bloquear lienzo"
+            aria-pressed={interactionMode === 'pan'}
+            className={`inline-flex min-h-[32px] sm:min-h-0 items-center gap-1 rounded-sm px-2 py-1 text-xs font-medium transition-colors ${
               interactionMode === 'pan'
-                ? 'bg-blue-600 text-white'
-                : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100'
+                ? 'bg-accent text-accent-fg'
+                : 'text-ink-muted hover:text-ink'
             }`}
           >
-            <Lock className="h-3 w-3" />
+            <Lock className="h-3.5 w-3.5 sm:h-3 sm:w-3" aria-hidden="true" />
             <span className="hidden lg:inline">Bloquear</span>
           </button>
         </div>
 
-        <div className="mx-0.5 h-4 w-px bg-neutral-200 dark:bg-neutral-800" />
+        <div className="mx-0.5 h-4 w-px bg-line" />
 
         {/* Undo / Redo */}
         <button
@@ -250,53 +262,58 @@ export function TopBar({
           onClick={onUndo}
           disabled={!canUndo}
           title="Deshacer (Ctrl+Z)"
-          className="rounded p-1.5 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-35 disabled:pointer-events-none"
+          aria-label="Deshacer"
+          className="inline-flex min-h-[36px] min-w-[36px] sm:min-h-0 sm:min-w-0 items-center justify-center rounded p-1.5 text-ink-muted hover:bg-elevated hover:text-ink disabled:opacity-35 disabled:pointer-events-none"
         >
-          <Undo2 className="h-3.5 w-3.5" />
+          <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
         <button
           type="button"
           onClick={onRedo}
           disabled={!canRedo}
           title="Rehacer (Ctrl+Y)"
-          className="rounded p-1.5 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-35 disabled:pointer-events-none"
+          aria-label="Rehacer"
+          className="inline-flex min-h-[36px] min-w-[36px] sm:min-h-0 sm:min-w-0 items-center justify-center rounded p-1.5 text-ink-muted hover:bg-elevated hover:text-ink disabled:opacity-35 disabled:pointer-events-none"
         >
-          <Redo2 className="h-3.5 w-3.5" />
+          <Redo2 className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
 
-        <div className="mx-0.5 h-4 w-px bg-neutral-200 dark:bg-neutral-800" />
+        <div className="mx-0.5 h-4 w-px bg-line" />
 
         {/* Auto Layout */}
         <button
           type="button"
           onClick={() => onAutoLayout('LR')}
-          title="Auto-ordenar Horizontal (Izquierda a Derecha)"
-          className="inline-flex items-center gap-1 rounded px-2 py-1.5 text-xs font-medium text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+          title="Ordenar de izquierda a derecha"
+          aria-label="Ordenar de izquierda a derecha"
+          className="inline-flex min-h-[36px] sm:min-h-0 items-center gap-1 rounded px-2 py-1.5 text-xs font-medium text-ink-muted hover:bg-elevated hover:text-ink"
         >
-          <ArrowLeftRight className="h-3.5 w-3.5" />
-          <span className="hidden xl:inline">Ordenar LR</span>
+          <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" />
+          <span className="hidden xl:inline">Horizontal</span>
         </button>
         <button
           type="button"
           onClick={() => onAutoLayout('TB')}
-          title="Auto-ordenar Vertical (Arriba a Abajo)"
-          className="inline-flex items-center gap-1 rounded px-2 py-1.5 text-xs font-medium text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+          title="Ordenar de arriba a abajo"
+          aria-label="Ordenar de arriba a abajo"
+          className="inline-flex min-h-[36px] sm:min-h-0 items-center gap-1 rounded px-2 py-1.5 text-xs font-medium text-ink-muted hover:bg-elevated hover:text-ink"
         >
-          <ArrowDownUp className="h-3.5 w-3.5" />
-          <span className="hidden xl:inline">Ordenar TB</span>
+          <ArrowDownUp className="h-3.5 w-3.5" aria-hidden="true" />
+          <span className="hidden xl:inline">Vertical</span>
         </button>
 
-        <div className="mx-0.5 h-4 w-px bg-neutral-200 dark:bg-neutral-800" />
+        <div className="mx-0.5 h-4 w-px bg-line" />
 
         {/* Simulation Playback */}
-        <div className="flex items-center rounded border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 p-0.5">
+        <div className="flex items-center rounded border border-line bg-canvas p-0.5">
           <button
             type="button"
             onClick={onTogglePlay}
             title={isPlaying ? 'Pausar flujos animados' : 'Reanudar flujos animados'}
-            className="inline-flex items-center gap-1 rounded-sm px-2 py-1 text-xs font-medium text-neutral-700 dark:text-neutral-200 hover:bg-neutral-200/70 dark:hover:bg-neutral-800 transition-colors"
+            aria-label={isPlaying ? 'Pausar flujos animados' : 'Reanudar flujos animados'}
+            className="inline-flex min-h-[32px] sm:min-h-0 items-center gap-1 rounded-sm px-2 py-1 text-xs font-medium text-ink hover:bg-elevated transition-colors"
           >
-            {isPlaying ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
+            {isPlaying ? <Pause className="h-3 w-3" aria-hidden="true" /> : <Play className="h-3 w-3" aria-hidden="true" />}
             <span className="hidden xl:inline">{isPlaying ? 'Simulando' : 'Pausado'}</span>
           </button>
           {[0.5, 1, 2].map((spd) => (
@@ -304,10 +321,12 @@ export function TopBar({
               key={spd}
               type="button"
               onClick={() => onChangeSpeed(spd)}
-              className={`rounded-sm px-1.5 py-1 font-mono text-[10px] transition-colors ${
+              aria-label={`Velocidad ${spd}x`}
+              aria-pressed={speedMultiplier === spd}
+              className={`rounded-sm px-1.5 py-1 font-mono text-[10px] tabular-nums transition-colors ${
                 speedMultiplier === spd
-                  ? 'bg-blue-600 text-white'
-                  : 'text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100'
+                  ? 'bg-accent text-accent-fg'
+                  : 'text-ink-muted hover:text-ink'
               }`}
             >
               {spd}x
@@ -319,10 +338,10 @@ export function TopBar({
           <button
             type="button"
             onClick={onClearFocus}
-            className="inline-flex items-center gap-1 rounded border border-blue-600 px-2 py-1 text-[11px] font-medium text-blue-600 dark:text-blue-400 hover:bg-blue-600/10"
+            className="inline-flex items-center gap-1 rounded border border-accent px-2 py-1 text-[11px] font-medium text-accent-text hover:bg-accent-soft"
           >
-            <Crosshair className="h-3 w-3" />
-            Quitar Trazo
+            <Crosshair className="h-3 w-3" aria-hidden="true" />
+            Quitar foco
           </button>
         )}
       </div>
@@ -333,28 +352,30 @@ export function TopBar({
           type="button"
           onClick={onToggleTheme}
           title={theme === 'dark' ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
-          className="rounded border border-neutral-200 dark:border-neutral-800 p-1.5 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
+          aria-label={theme === 'dark' ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
+          className="inline-flex min-h-[36px] min-w-[36px] sm:min-h-0 sm:min-w-0 items-center justify-center rounded border border-line bg-elevated p-1.5 text-ink-muted hover:border-accent hover:text-ink transition-colors"
         >
-          {theme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+          {theme === 'dark' ? <Sun className="h-3.5 w-3.5" aria-hidden="true" /> : <Moon className="h-3.5 w-3.5" aria-hidden="true" />}
         </button>
 
         <button
           type="button"
           onClick={onOpenShare}
-          title="Analizar archivos de proyecto, JSON o compartir enlace"
-          className="inline-flex items-center gap-1.5 rounded border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 px-2.5 py-1.5 text-xs font-medium text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
+          title="Analizar archivos de código, pegar JSON o compartir enlace"
+          aria-label="Importar y compartir"
+          className="inline-flex min-h-[36px] sm:min-h-0 items-center gap-1.5 rounded border border-line bg-elevated px-2.5 py-1.5 text-xs font-medium text-ink hover:border-accent transition-colors"
         >
-          <Share2 className="h-3.5 w-3.5 text-neutral-500 dark:text-neutral-400" />
-          <span className="hidden xl:inline">JSON / Compartir</span>
+          <Share2 className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
+          <span className="hidden xl:inline">Importar y compartir</span>
         </button>
 
         <button
           type="button"
           onClick={onOpenExport}
-          className="inline-flex items-center gap-1.5 rounded bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700 transition-colors"
+          className="inline-flex min-h-[36px] sm:min-h-0 items-center gap-1.5 rounded bg-accent px-3 py-1.5 text-xs font-medium text-accent-fg hover:bg-accent-hover transition-colors"
         >
-          <Download className="h-3.5 w-3.5" />
-          Exportar
+          <Download className="h-3.5 w-3.5" aria-hidden="true" />
+          <span className="hidden sm:inline">Exportar</span>
         </button>
       </div>
     </header>

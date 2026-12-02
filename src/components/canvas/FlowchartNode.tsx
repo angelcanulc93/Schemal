@@ -9,7 +9,7 @@ export const FLOWCHART_SHAPES: Array<{ id: FlowchartShape; label: string }> = [
   { id: 'io', label: 'Entrada / Salida' },
   { id: 'subroutine', label: 'Subproceso' },
   { id: 'document', label: 'Documento' },
-  { id: 'delay', label: 'Espera / Delay' },
+  { id: 'delay', label: 'Espera' },
   { id: 'connector', label: 'Conector' },
 ];
 
@@ -20,15 +20,15 @@ export const FlowchartNode = memo(function FlowchartNode({
 }: NodeProps<FlowchartFlowNode>) {
   const updateNodeInternals = useUpdateNodeInternals();
   const shape = data.shape ?? 'process';
-  const accent = data.color || '#2563eb';
-  const strokeColor = selected ? '#2563eb' : accent;
+  const accent = data.color || '#0e7490';
+  const strokeColor = selected ? '#0e7490' : accent;
 
   useEffect(() => {
     updateNodeInternals(id);
   }, [id, shape, updateNodeInternals]);
 
   const handleClass =
-    'nodrag nopan !h-3 !w-3 !rounded-full !border !border-neutral-400 dark:!border-neutral-500 !bg-white dark:!bg-neutral-900 group-hover:!border-blue-600 hover:!bg-blue-600 hover:!border-blue-600 hover:!scale-125 after:content-[""] after:absolute after:-inset-2';
+    'nodrag nopan !h-3 !w-3 !rounded-full !border !border-[var(--border-strong)] !bg-elevated group-hover:!border-accent hover:!bg-accent hover:!border-accent hover:!scale-125 after:content-[""] after:absolute after:-inset-2';
 
   const dimensions =
     shape === 'decision'
@@ -61,7 +61,7 @@ export const FlowchartNode = memo(function FlowchartNode({
             width={dimensions.w - 3}
             height={dimensions.h - 3}
             rx={(dimensions.h - 3) / 2}
-            className="fill-white dark:fill-neutral-900"
+            className="fill-[var(--surface-raised)]"
             stroke={strokeColor}
             strokeWidth={selected ? 2 : 1.5}
           />
@@ -74,7 +74,7 @@ export const FlowchartNode = memo(function FlowchartNode({
             width={dimensions.w - 3}
             height={dimensions.h - 3}
             rx="6"
-            className="fill-white dark:fill-neutral-900"
+            className="fill-[var(--surface-raised)]"
             stroke={strokeColor}
             strokeWidth={selected ? 2 : 1.5}
           />
@@ -85,7 +85,7 @@ export const FlowchartNode = memo(function FlowchartNode({
             points={`${dimensions.w / 2},2 ${dimensions.w - 2},${dimensions.h / 2} ${
               dimensions.w / 2
             },${dimensions.h - 2} 2,${dimensions.h / 2}`}
-            className="fill-white dark:fill-neutral-900"
+            className="fill-[var(--surface-raised)]"
             stroke={strokeColor}
             strokeWidth={selected ? 2 : 1.5}
             strokeLinejoin="round"
@@ -97,7 +97,7 @@ export const FlowchartNode = memo(function FlowchartNode({
             points={`20,2 ${dimensions.w - 2},2 ${dimensions.w - 20},${dimensions.h - 2} 2,${
               dimensions.h - 2
             }`}
-            className="fill-white dark:fill-neutral-900"
+            className="fill-[var(--surface-raised)]"
             stroke={strokeColor}
             strokeWidth={selected ? 2 : 1.5}
             strokeLinejoin="round"
@@ -112,7 +112,7 @@ export const FlowchartNode = memo(function FlowchartNode({
               width={dimensions.w - 3}
               height={dimensions.h - 3}
               rx="4"
-              className="fill-white dark:fill-neutral-900"
+              className="fill-[var(--surface-raised)]"
               stroke={strokeColor}
               strokeWidth={selected ? 2 : 1.5}
             />
@@ -142,7 +142,7 @@ export const FlowchartNode = memo(function FlowchartNode({
             },${dimensions.h - 22} ${dimensions.w * 0.5},${dimensions.h - 10} T 2,${
               dimensions.h - 10
             } Z`}
-            className="fill-white dark:fill-neutral-900"
+            className="fill-[var(--surface-raised)]"
             stroke={strokeColor}
             strokeWidth={selected ? 2 : 1.5}
             strokeLinejoin="round"
@@ -154,7 +154,7 @@ export const FlowchartNode = memo(function FlowchartNode({
             d={`M 2,2 L ${dimensions.w - 34},2 A 34,${(dimensions.h - 4) / 2} 0 0 1 ${
               dimensions.w - 34
             },${dimensions.h - 2} L 2,${dimensions.h - 2} Z`}
-            className="fill-white dark:fill-neutral-900"
+            className="fill-[var(--surface-raised)]"
             stroke={strokeColor}
             strokeWidth={selected ? 2 : 1.5}
             strokeLinejoin="round"
@@ -166,7 +166,7 @@ export const FlowchartNode = memo(function FlowchartNode({
             cx={dimensions.w / 2}
             cy={dimensions.h / 2}
             r={dimensions.w / 2 - 2}
-            className="fill-white dark:fill-neutral-900"
+            className="fill-[var(--surface-raised)]"
             stroke={strokeColor}
             strokeWidth={selected ? 2 : 1.5}
           />
@@ -186,11 +186,11 @@ export const FlowchartNode = memo(function FlowchartNode({
             : 'px-4'
         }`}
       >
-        <span className="text-xs font-semibold leading-tight text-neutral-900 dark:text-neutral-100 line-clamp-2">
+        <span className="text-xs font-semibold leading-tight text-ink line-clamp-2">
           {data.label}
         </span>
         {data.subtitle && shape !== 'connector' && (
-          <span className="mt-0.5 text-[10px] leading-tight text-neutral-500 dark:text-neutral-400 line-clamp-1">
+          <span className="mt-0.5 text-[10px] leading-tight text-ink-muted line-clamp-1">
             {data.subtitle}
           </span>
         )}
