@@ -314,7 +314,7 @@ export function buildProjectFromBlueprint(blueprint: ArchitectureBlueprint): Arc
       data: {
         label: zone.label || zone.id,
         subtitle: zone.subtitle,
-        color: zone.color || '#6366f1',
+        color: zone.color || '#2563eb',
         category: 'containers',
       },
     });
@@ -385,8 +385,8 @@ export function buildProjectFromBlueprint(blueprint: ArchitectureBlueprint): Arc
         ...(conn.returnProtocol ? { returnLabel: conn.returnProtocol } : {}),
         direction: conn.direction || 'forward',
         speed: conn.speed || 'normal',
-        color: conn.color || '#6366f1',
-        returnColor: conn.returnColor || '#22d3ee',
+        color: conn.color || '#2563eb',
+        returnColor: conn.returnColor || '#525252',
         dashed: Boolean(conn.dashed),
         pathType: conn.pathType || 'smoothstep',
         ...(Array.isArray(conn.waypoints) && conn.waypoints.length > 0
@@ -411,7 +411,7 @@ export function buildProjectFromBlueprint(blueprint: ArchitectureBlueprint): Arc
   return {
     id: `proj_${now}_${Math.random().toString(36).slice(2, 7)}`,
     name: blueprint.name?.trim() || 'Arquitectura desde JSON',
-    description: blueprint.description || 'Generada desde manifiesto JSON de aplicaciones',
+    description: blueprint.description || '',
     createdAt: now,
     updatedAt: now,
     nodes: isPositioned ? nodes : applyAutoLayout(nodes, edges, layoutDir),
@@ -517,7 +517,7 @@ export function buildBlueprintFromPackageJson(pkg: Record<string, unknown>): Arc
   return {
     ...result.blueprint,
     name: `Stack: ${pkgName}`,
-    description: 'Arquitectura detectada automáticamente desde package.json',
+    description: 'Generado a partir de package.json',
   };
 }
 
@@ -559,29 +559,52 @@ export function parseAnyJsonToProject(raw: string): ArchProject {
   );
 }
 
-// UTF-8 safe URL-safe base64 encoding for #share= links
-export function encodeBlueprintToShareToken(project: ArchProject): string {
-  const blueprint = projectToBlueprint(project);
-  const json = JSON.stringify(blueprint);
-  const bytes = new TextEncoder().encode(json);
+// Los enlaces nuevos van comprimidos y llevan este prefijo. El punto no existe en base64url,
+// así que los enlaces antiguos (base64url sin comprimir) se distinguen y siguen abriendo.
+const COMPRESSED_PREFIX = 'z.';
+
+function bytesToBase64Url(bytes: Uint8Array): string {
   let binary = '';
-  for (let i = 0; i < bytes.length; i++) {
-    binary += String.fromCharCode(bytes[i]);
+  for (const byte of bytes) {
+    binary += String.fromCharCode(byte);
   }
   return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-export function decodeShareTokenToProject(token: string): ArchProject {
-  const base64 = token.trim().replace(/-/g, '+').replace(/_/g, '/');
-  const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
-  const binary = atob(padded);
+function base64UrlToBytes(token: string): Uint8Array<ArrayBuffer> {
+  const base64 = token.replace(/-/g, '+').replace(/_/g, '/');
+  const binary = atob(base64 + '='.repeat((4 - (base64.length % 4)) % 4));
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i++) {
     bytes[i] = binary.charCodeAt(i);
   }
-  const json = new TextDecoder().decode(bytes);
-  const blueprint = JSON.parse(json) as ArchitectureBlueprint;
-  return buildProjectFromBlueprint(blueprint);
+  return bytes;
+}
+
+async function pipeBytes(
+  bytes: Uint8Array<ArrayBuffer>,
+  transform: CompressionStream | DecompressionStream
+): Promise<Uint8Array<ArrayBuffer>> {
+  const stream = new Blob([bytes]).stream().pipeThrough(transform);
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+export async function encodeBlueprintToShareToken(project: ArchProject): Promise<string> {
+  const bytes = new TextEncoder().encode(JSON.stringify(projectToBlueprint(project)));
+  if (typeof CompressionStream === 'undefined') return bytesToBase64Url(bytes);
+  const compressed = await pipeBytes(bytes, new CompressionStream('deflate-raw'));
+  return COMPRESSED_PREFIX + bytesToBase64Url(compressed);
+}
+
+export async function decodeShareTokenToProject(rawToken: string): Promise<ArchProject> {
+  const token = rawToken.trim();
+  const bytes = token.startsWith(COMPRESSED_PREFIX)
+    ? await pipeBytes(
+        base64UrlToBytes(token.slice(COMPRESSED_PREFIX.length)),
+        new DecompressionStream('deflate-raw')
+      )
+    : base64UrlToBytes(token);
+  return buildProjectFromBlueprint(JSON.parse(new TextDecoder().decode(bytes)) as ArchitectureBlueprint);
 }
 
 export const SAMPLE_BLUEPRINT_JSON = JSON.stringify(

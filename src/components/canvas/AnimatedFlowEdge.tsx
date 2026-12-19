@@ -427,7 +427,7 @@ export const AnimatedFlowEdge = memo(function AnimatedFlowEdge({
               }}
             >
               <title>
-                Arrastra para ajustar ruta (Shift = libre) · Doble clic o clic derecho para quitar
+                Arrastra para ajustar la ruta. Doble clic para quitar el punto.
               </title>
               <circle r={12} fill="transparent" />
               <circle r={5.5} fill="#2563eb" stroke="#ffffff" strokeWidth={1.75} />
@@ -452,7 +452,7 @@ export const AnimatedFlowEdge = memo(function AnimatedFlowEdge({
             className="nodrag nopan cursor-pointer flex flex-col items-center gap-1"
           >
             {isBlocked ? (
-              <div className="flex items-center gap-1 rounded border border-rose-500 bg-rose-50 dark:bg-rose-950 px-1.5 py-0.5 font-mono text-[10px] font-medium text-rose-700 dark:text-rose-200">
+              <div className="flex items-center gap-1 rounded border border-rose-500 bg-rose-50 dark:bg-rose-950 px-1.5 py-0.5 text-[10px] font-medium text-rose-700 dark:text-rose-200">
                 <Ban className="h-2.5 w-2.5 text-rose-500" />
                 <span>Sin conexión</span>
               </div>
@@ -463,7 +463,7 @@ export const AnimatedFlowEdge = memo(function AnimatedFlowEdge({
               <>
                 {data.label && data.label.trim().length > 0 && (
                   <div
-                    className={`flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[10px] font-medium whitespace-nowrap transition-colors ${
+                    className={`flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-medium whitespace-nowrap transition-colors ${
                       selected
                         ? 'border-blue-600 bg-blue-50 dark:bg-neutral-900 text-blue-700 dark:text-blue-400'
                         : 'border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-700 dark:text-neutral-300'
@@ -478,7 +478,7 @@ export const AnimatedFlowEdge = memo(function AnimatedFlowEdge({
                   </div>
                 )}
                 <div
-                  className={`flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[10px] font-medium whitespace-nowrap transition-colors ${
+                  className={`flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-medium whitespace-nowrap transition-colors ${
                     selected
                       ? 'border-blue-600 bg-blue-50 dark:bg-neutral-900 text-blue-700 dark:text-blue-400'
                       : 'border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-700 dark:text-neutral-300'
@@ -494,7 +494,7 @@ export const AnimatedFlowEdge = memo(function AnimatedFlowEdge({
               </>
             ) : (
               <div
-                className={`flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[10px] font-medium whitespace-nowrap transition-colors ${
+                className={`flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-medium whitespace-nowrap transition-colors ${
                   selected
                     ? 'border-blue-600 bg-blue-50 dark:bg-neutral-900 text-blue-700 dark:text-blue-400'
                     : 'border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-700 dark:text-neutral-300'

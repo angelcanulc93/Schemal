@@ -283,7 +283,7 @@ function analyzePackageJson(file: SolutionFileInput): DetectedServiceSpec[] {
       label: `${baseLabel} (UI)`,
       tech: frontTech,
       role: 'frontend',
-      subtitle: frontLibs.join(' · '),
+      subtitle: frontLibs.join(', '),
       port: '5173',
       libraries: frontLibs,
       infraTargets: [],
@@ -293,7 +293,7 @@ function analyzePackageJson(file: SolutionFileInput): DetectedServiceSpec[] {
       label: `${baseLabel} (API)`,
       tech: backTech,
       role: 'backend',
-      subtitle: backLibs.join(' · '),
+      subtitle: backLibs.join(', '),
       port: '4000',
       libraries: [...backLibs, ...detectedLibs],
       infraTargets,
@@ -304,7 +304,7 @@ function analyzePackageJson(file: SolutionFileInput): DetectedServiceSpec[] {
       label: baseLabel,
       tech: frontTech,
       role: frontTech === 'nextjs' && infraTargets.length > 0 ? 'fullstack' : 'frontend',
-      subtitle: frontLibs.join(' · '),
+      subtitle: frontLibs.join(', '),
       port: frontTech === 'nextjs' ? '3000' : '5173',
       libraries: [...frontLibs, ...detectedLibs],
       infraTargets,
@@ -315,7 +315,7 @@ function analyzePackageJson(file: SolutionFileInput): DetectedServiceSpec[] {
       label: baseLabel,
       tech: backTech,
       role: 'backend',
-      subtitle: backLibs.join(' · '),
+      subtitle: backLibs.join(', '),
       port: '4000',
       libraries: [...backLibs, ...detectedLibs],
       infraTargets,
@@ -418,7 +418,7 @@ function analyzePythonManifest(file: SolutionFileInput): DetectedServiceSpec[] {
       label,
       tech,
       role,
-      subtitle: libs.slice(0, 3).join(' · '),
+      subtitle: libs.slice(0, 3).join(', '),
       port: tech === 'fastapi' || tech === 'django' ? '8000' : undefined,
       libraries: libs,
       infraTargets,
@@ -458,7 +458,7 @@ function analyzeGoMod(file: SolutionFileInput): DetectedServiceSpec[] {
       label: rawMod,
       tech: 'go',
       role: 'backend',
-      subtitle: libs.join(' · '),
+      subtitle: libs.join(', '),
       port: '8080',
       libraries: libs,
       infraTargets,
@@ -525,7 +525,7 @@ function analyzePomXml(file: SolutionFileInput): DetectedServiceSpec[] {
       label,
       tech: has('spring-boot') ? 'springboot' : isLegacyJava ? 'tomcat' : 'java',
       role: 'backend',
-      subtitle: libs.slice(0, 3).join(' · ') || 'Java Service',
+      subtitle: libs.slice(0, 3).join(', ') || 'Java Service',
       port: '8080',
       libraries: libs,
       infraTargets,
@@ -602,7 +602,7 @@ function analyzeDotNetFile(file: SolutionFileInput): DetectedServiceSpec[] {
       label,
       tech: isLegacyNet ? 'dotnet-framework' : 'dotnet',
       role: 'backend',
-      subtitle: libs.slice(0, 3).join(' · '),
+      subtitle: libs.slice(0, 3).join(', '),
       port: isLegacyNet ? '80' : '5000',
       libraries: libs,
       infraTargets,
@@ -664,7 +664,7 @@ function analyzeComposerJson(file: SolutionFileInput): DetectedServiceSpec[] {
       label,
       tech,
       role: 'backend',
-      subtitle: libs.join(' · '),
+      subtitle: libs.join(', '),
       port: '8000',
       libraries: libs,
       infraTargets,
@@ -702,7 +702,7 @@ function analyzeGemfile(file: SolutionFileInput): DetectedServiceSpec[] {
       label,
       tech: 'rails',
       role: 'backend',
-      subtitle: libs.join(' · '),
+      subtitle: libs.join(', '),
       port: '3000',
       libraries: libs,
       infraTargets,
@@ -837,6 +837,65 @@ function guessTechFromCompose(name: string, image?: string): string {
 }
 
 /**
+ * Une los manifiestos que describen un mismo servicio: los .NET (.csproj + appsettings.json +
+ * packages.config) y los Python (requirements.txt + pyproject.toml) de una misma carpeta.
+ * Dos .csproj siguen siendo dos servicios.
+ */
+function mergeSameFolderSpecs(
+  entries: Array<{ dir: string; base: string; spec: DetectedServiceSpec }>
+): DetectedServiceSpec[] {
+  const isCompanion = (base: string) =>
+    base === 'appsettings.json' ||
+    base === 'packages.config' ||
+    base === 'requirements.txt' ||
+    base === 'pyproject.toml';
+  const familyOf = (base: string) =>
+    base === 'requirements.txt' || base === 'pyproject.toml'
+      ? 'python'
+      : base.endsWith('.csproj') || isCompanion(base)
+      ? 'dotnet'
+      : null;
+
+  const result: DetectedServiceSpec[] = [];
+  const primaryByKey = new Map<string, DetectedServiceSpec>();
+  // Los .csproj primero, para que aporten el nombre del servicio
+  const ordered = [...entries].sort((a, b) => Number(isCompanion(a.base)) - Number(isCompanion(b.base)));
+
+  for (const { dir, base, spec } of ordered) {
+    const family = familyOf(base);
+    const key = `${family}:${dir}`;
+    const primary = family ? primaryByKey.get(key) : undefined;
+    if (!primary || !isCompanion(base)) {
+      if (family && !primary) primaryByKey.set(key, spec);
+      result.push(spec);
+      continue;
+    }
+
+    if (primary.tech === 'worker-generic' || spec.tech === 'dotnet-framework') {
+      primary.tech = spec.tech;
+      primary.role = spec.role;
+      primary.port = spec.port;
+    }
+    const generic = new Set(
+      [
+        primary.tech === 'dotnet-framework' ? '.NET / ASP.NET Core' : '',
+        primary.tech !== 'worker-generic' ? 'Python' : '',
+      ].filter(Boolean)
+    );
+    primary.libraries = [...new Set([...primary.libraries, ...spec.libraries])].filter(
+      (lib) => !generic.has(lib)
+    );
+    primary.subtitle = primary.libraries.slice(0, 3).join(', ');
+    for (const target of spec.infraTargets) {
+      if (!primary.infraTargets.some((t) => t.tech === target.tech)) {
+        primary.infraTargets.push(target);
+      }
+    }
+  }
+  return result;
+}
+
+/**
  * Analyzes one or more real solution manifest files (`package.json`, `docker-compose.yml`,
  * `requirements.txt`, `pyproject.toml`, `go.mod`, `pom.xml`) and constructs a complete
  * fullstack ArchitectureBlueprint ready to render and animate.
@@ -849,28 +908,32 @@ export function analyzeSolutionFiles(files: SolutionFileInput[]): SolutionAnalys
     );
   }
 
-  const services: DetectedServiceSpec[] = [];
+  const entries: Array<{ dir: string; base: string; spec: DetectedServiceSpec }> = [];
   const composeServices: ComposeParsed['services'] = [];
   const analyzedFiles: string[] = [];
 
   for (const file of validFiles) {
-    const base = (file.relativePath || file.name).replace(/\\/g, '/').split('/').pop()!.toLowerCase();
+    const pathParts = (file.relativePath || file.name).replace(/\\/g, '/').split('/');
+    const base = pathParts.pop()!.toLowerCase();
+    const dir = pathParts.join('/');
+    const addSpecs = (specs: DetectedServiceSpec[]) =>
+      entries.push(...specs.map((spec) => ({ dir, base, spec })));
 
     try {
       if (base === 'package.json') {
-        services.push(...analyzePackageJson(file));
+        addSpecs(analyzePackageJson(file));
       } else if (base === 'requirements.txt' || base === 'pyproject.toml') {
-        services.push(...analyzePythonManifest(file));
+        addSpecs(analyzePythonManifest(file));
       } else if (base === 'go.mod') {
-        services.push(...analyzeGoMod(file));
+        addSpecs(analyzeGoMod(file));
       } else if (base === 'pom.xml' || base === 'build.gradle' || base === 'build.gradle.kts') {
-        services.push(...analyzePomXml(file));
+        addSpecs(analyzePomXml(file));
       } else if (base.endsWith('.csproj') || base === 'packages.config' || base === 'appsettings.json') {
-        services.push(...analyzeDotNetFile(file));
+        addSpecs(analyzeDotNetFile(file));
       } else if (base === 'composer.json') {
-        services.push(...analyzeComposerJson(file));
+        addSpecs(analyzeComposerJson(file));
       } else if (base === 'gemfile') {
-        services.push(...analyzeGemfile(file));
+        addSpecs(analyzeGemfile(file));
       } else if (
         base === 'docker-compose.yml' ||
         base === 'docker-compose.yaml' ||
@@ -884,6 +947,8 @@ export function analyzeSolutionFiles(files: SolutionFileInput[]): SolutionAnalys
       console.warn(`No se pudo analizar ${file.relativePath || file.name}; omitiendo.`, err);
     }
   }
+
+  const services = mergeSameFolderSpecs(entries);
 
   // Deduplicate service IDs when multiple subfolders share the same name
   const usedServiceIds = new Set<string>();
@@ -906,7 +971,7 @@ export function analyzeSolutionFiles(files: SolutionFileInput[]): SolutionAnalys
     apps.push({
       id: 'sol_client',
       tech: 'web-browser',
-      label: 'Cliente Web / Usuario',
+      label: 'Navegador',
       subtitle: 'HTTPS',
       port: '443',
     });
@@ -1049,17 +1114,17 @@ export function analyzeSolutionFiles(files: SolutionFileInput[]): SolutionAnalys
   if (apps.some((a) => a.zone === 'zone_apps')) {
     zones.push({
       id: 'zone_apps',
-      label: 'Servicios Backend & Contenedores',
-      subtitle: 'App Layer',
+      label: 'Backend',
+      subtitle: 'Servicios y contenedores',
       color: '#22c55e',
     });
   }
   if (apps.some((a) => a.zone === 'zone_data')) {
     zones.push({
       id: 'zone_data',
-      label: 'Datos, Caché & Servicios Cloud',
-      subtitle: 'Infra Layer',
-      color: '#6366f1',
+      label: 'Datos y servicios externos',
+      subtitle: 'Infraestructura',
+      color: '#0284c7',
     });
   }
 
@@ -1069,7 +1134,7 @@ export function analyzeSolutionFiles(files: SolutionFileInput[]): SolutionAnalys
   return {
     blueprint: {
       name: `Solución (${titleSuffix})`,
-      description: `Generada automáticamente analizando: ${analyzedFiles.join(', ')}`,
+      description: `Generado a partir de ${analyzedFiles.join(', ')}`,
       layout: 'LR',
       zones: zones.length > 0 ? zones : undefined,
       apps,

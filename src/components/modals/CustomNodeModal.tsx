@@ -13,8 +13,8 @@ interface CustomNodeModalProps {
 const COLORS = ['#2563eb', '#525252', '#0284c7', '#16a34a', '#d97706', '#dc2626', '#0d9488'];
 
 export function CustomNodeModal({ open, onClose, onCreate }: CustomNodeModalProps) {
-  const [label, setLabel] = useState('Servicio Custom');
-  const [subtitle, setSubtitle] = useState('Microservicio / Módulo');
+  const [label, setLabel] = useState('Servicio nuevo');
+  const [subtitle, setSubtitle] = useState('');
   const [port, setPort] = useState('');
   const [category, setCategory] = useState<ModuleCategory>('backend');
   const [iconKey, setIconKey] = useState<string>('server');
@@ -38,7 +38,7 @@ export function CustomNodeModal({ open, onClose, onCreate }: CustomNodeModalProp
       id: `custom-${Date.now()}`,
       techName: label.trim(),
       defaultLabel: label.trim(),
-      defaultSubtitle: subtitle.trim() || 'Componente Custom',
+      defaultSubtitle: subtitle.trim(),
       category,
       iconKind: 'generic',
       iconKey,
@@ -46,8 +46,8 @@ export function CustomNodeModal({ open, onClose, onCreate }: CustomNodeModalProp
       nodeType: category === 'containers' ? 'groupNode' : 'techNode',
       defaultPort: port.trim() || undefined,
     });
-    setLabel('Servicio Custom');
-    setSubtitle('Microservicio / Módulo');
+    setLabel('Servicio nuevo');
+    setSubtitle('');
     setPort('');
     onClose();
   };
@@ -67,7 +67,7 @@ export function CustomNodeModal({ open, onClose, onCreate }: CustomNodeModalProp
           <div className="flex items-center gap-2">
             <Plus className="h-4 w-4 text-neutral-500" />
             <h3 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
-              Crear Componente Personalizado
+              Crear componente
             </h3>
           </div>
           <button
@@ -103,7 +103,7 @@ export function CustomNodeModal({ open, onClose, onCreate }: CustomNodeModalProp
                 placeholder="8080"
                 value={port}
                 onChange={(e) => setPort(e.target.value)}
-                className="w-full rounded border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 px-2.5 py-1.5 font-mono text-xs text-neutral-900 dark:text-neutral-100 focus:border-blue-600 focus:outline-none"
+                className="w-full rounded border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 px-2.5 py-1.5 text-xs text-neutral-900 dark:text-neutral-100 focus:border-blue-600 focus:outline-none"
               />
             </div>
           </div>
@@ -111,7 +111,7 @@ export function CustomNodeModal({ open, onClose, onCreate }: CustomNodeModalProp
           <div className="grid grid-cols-2 gap-2">
             <div>
               <label className="mb-1 block text-[11px] font-medium text-neutral-500 dark:text-neutral-400">
-                Subtítulo / Tecnología
+                Subtítulo
               </label>
               <input
                 type="text"
@@ -194,7 +194,7 @@ export function CustomNodeModal({ open, onClose, onCreate }: CustomNodeModalProp
               type="submit"
               className="rounded bg-blue-600 px-4 py-1.5 text-xs font-medium text-white hover:bg-blue-700"
             >
-              Agregar al Lienzo
+              Agregar
             </button>
           </div>
         </div>

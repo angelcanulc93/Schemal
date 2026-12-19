@@ -51,12 +51,7 @@ export const TechNode = memo(function TechNode({ data, selected }: NodeProps<Tec
               <span title="Latencia" className="shrink-0">
                 <AlertTriangle className="h-3.5 w-3.5 text-amber-500" />
               </span>
-            ) : (
-              <span
-                title="Activo"
-                className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500"
-              />
-            )}
+            ) : null}
           </div>
 
           <div className="mt-0.5 flex items-center gap-1.5">
@@ -64,7 +59,7 @@ export const TechNode = memo(function TechNode({ data, selected }: NodeProps<Tec
               {data.subtitle || data.techName}
             </span>
             {data.port && (
-              <span className="shrink-0 font-mono text-[10px] text-neutral-400 dark:text-neutral-500">
+              <span className="shrink-0 text-[10px] text-neutral-400 dark:text-neutral-500">
                 :{data.port}
               </span>
             )}

@@ -1,6 +1,5 @@
 import { memo } from 'react';
 import { Handle, NodeResizer, Position, type NodeProps } from '@xyflow/react';
-import { Layers } from 'lucide-react';
 import type { GroupFlowNode } from '../../types/architecture';
 
 export const GroupNode = memo(function GroupNode({ data, selected }: NodeProps<GroupFlowNode>) {
@@ -41,10 +40,9 @@ export const GroupNode = memo(function GroupNode({ data, selected }: NodeProps<G
           className="h-2 w-2 shrink-0 rounded-full"
           style={{ backgroundColor: accent }}
         />
-        <Layers className="h-3.5 w-3.5 shrink-0 text-neutral-400" />
         <span className="truncate max-w-[220px]">{data.label}</span>
         {data.subtitle && (
-          <span className="ml-1 font-mono text-[10px] font-normal text-neutral-500 dark:text-neutral-400">
+          <span className="ml-1 text-[10px] font-normal text-neutral-500 dark:text-neutral-400">
             {data.subtitle}
           </span>
         )}

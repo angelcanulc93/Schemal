@@ -20,6 +20,7 @@ import {
   type OnNodeDrag,
 } from '@xyflow/react';
 import {
+  lazy,
   useCallback,
   useEffect,
   useMemo,
@@ -27,17 +28,6 @@ import {
   useState,
   type DragEvent,
 } from 'react';
-import {
-  Lock,
-  LockOpen,
-  Maximize2,
-  Minimize2,
-  PanelLeftOpen,
-  PanelRightOpen,
-  Pause,
-  Play,
-  Scan,
-} from 'lucide-react';
 import { AnimatedFlowEdge } from './components/canvas/AnimatedFlowEdge';
 import { FlowchartNode } from './components/canvas/FlowchartNode';
 import { GroupNode } from './components/canvas/GroupNode';
@@ -45,16 +35,6 @@ import { TechNode } from './components/canvas/TechNode';
 import { InspectorPanel } from './components/layout/InspectorPanel';
 import { ModulePalette } from './components/layout/ModulePalette';
 import { TopBar } from './components/layout/TopBar';
-import { CustomNodeModal } from './components/modals/CustomNodeModal';
-import { ExportModal } from './components/modals/ExportModal';
-import { ProjectsModal } from './components/modals/ProjectsModal';
-import { ShareBlueprintModal } from './components/modals/ShareBlueprintModal';
-import {
-  ARCHITECTURE_TEMPLATES,
-  createBlankProject,
-  createProjectFromTemplate,
-  type ArchitectureTemplate,
-} from './data/templates';
 import type {
   AppEdge,
   AppNode,
@@ -66,17 +46,42 @@ import type {
   GroupNodeData,
   TechNodeData,
 } from './types/architecture';
+import { CanvasHud, type InteractionMode } from './components/canvas/CanvasHud';
+import { LazyModal } from './components/modals/LazyModal';
+import { IS_EMBED } from './config';
+import { useFullscreen } from './hooks/useFullscreen';
+import { useHistory } from './hooks/useHistory';
+import { useProjects } from './hooks/useProjects';
+import { useTheme } from './hooks/useTheme';
 import { EdgeEditingContext } from './context/EdgeEditingContext';
-import { decodeShareTokenToProject } from './utils/blueprint';
 import { computeFlowTrace } from './utils/flowTrace';
 import { applyAutoLayout, type LayoutDirection } from './utils/layout';
 import {
-  deleteProject as deleteDbProject,
-  getLastActiveProjectId,
-  listProjects,
-  saveProject,
-  setLastActiveProjectId,
-} from './utils/persistence';
+  DEFAULT_EDGE_DATA,
+  createNodeFromCatalog,
+  deselectAll,
+  ensureParentsBeforeChildren,
+  getAbsolutePosition,
+  getNodeBoxSize,
+  getSnapshotSignature,
+  groupContains,
+  sanitizeEdges,
+  sanitizeNodes,
+  type HistorySnapshot,
+} from './utils/graph';
+
+const CustomNodeModal = lazy(async () => ({
+  default: (await import('./components/modals/CustomNodeModal')).CustomNodeModal,
+}));
+const ExportModal = lazy(async () => ({
+  default: (await import('./components/modals/ExportModal')).ExportModal,
+}));
+const ProjectsModal = lazy(async () => ({
+  default: (await import('./components/modals/ProjectsModal')).ProjectsModal,
+}));
+const ShareBlueprintModal = lazy(async () => ({
+  default: (await import('./components/modals/ShareBlueprintModal')).ShareBlueprintModal,
+}));
 
 const nodeTypes: NodeTypes = {
   techNode: TechNode,
@@ -88,184 +93,19 @@ const edgeTypes: EdgeTypes = {
   animatedFlow: AnimatedFlowEdge,
 };
 
-interface HistorySnapshot {
-  nodes: AppNode[];
-  edges: AppEdge[];
-}
-
-const MAX_HISTORY = 50;
-
-// ?embed=1 → vista de solo lectura en memoria (iframes del portafolio y capturas).
-const IS_EMBED = new URLSearchParams(window.location.search).get('embed') === '1';
-
-const DEFAULT_EDGE_DATA: FlowEdgeData = {
-  direction: 'forward',
-  speed: 'normal',
-  color: '#2563eb',
-  pathType: 'smoothstep',
-};
-
-/** Quita la selección conservando la referencia si no había nada seleccionado. */
-function deselectAll<T extends { selected?: boolean }>(items: T[]): T[] {
-  return items.some((i) => i.selected)
-    ? items.map((i) => (i.selected ? { ...i, selected: false } : i))
-    : items;
-}
-
-function createNodeFromCatalog(
-  item: CatalogItem,
-  position: { x: number; y: number }
-): AppNode {
-  const uid = `${item.id}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`;
-
-  if (item.nodeType === 'groupNode') {
-    return {
-      id: uid,
-      type: 'groupNode',
-      position,
-      style: { width: 420, height: 280 },
-      zIndex: -1,
-      data: {
-        label: item.defaultLabel,
-        subtitle: item.defaultSubtitle,
-        color: item.color,
-        category: item.category,
-      },
-    };
-  }
-
-  if (item.nodeType === 'flowchartNode') {
-    return {
-      id: uid,
-      type: 'flowchartNode',
-      position,
-      data: {
-        label: item.defaultLabel,
-        subtitle: item.defaultSubtitle,
-        techName: item.techName,
-        shape: item.flowchartShape ?? 'process',
-        category: item.category,
-        color: item.color,
-      },
-    };
-  }
-
-  return {
-    id: uid,
-    type: 'techNode',
-    position,
-    data: {
-      label: item.defaultLabel,
-      subtitle: item.defaultSubtitle,
-      techName: item.techName,
-      category: item.category,
-      iconKind: item.iconKind,
-      iconKey: item.iconKey,
-      color: item.color,
-      health: 'healthy',
-      port: item.defaultPort,
-      notes: '',
-    },
-  };
-}
-
-function getNodeBoxSize(node: AppNode): { width: number; height: number } {
-  const defaultW = node.type === 'groupNode' ? 420 : 200;
-  const defaultH = node.type === 'groupNode' ? 280 : 80;
-  const rawW = node.width ?? (node.style?.width as number | undefined) ?? node.measured?.width;
-  const rawH = node.height ?? (node.style?.height as number | undefined) ?? node.measured?.height;
-  const width = Number(rawW);
-  const height = Number(rawH);
-  return {
-    width: Number.isFinite(width) && width > 0 ? width : defaultW,
-    height: Number.isFinite(height) && height > 0 ? height : defaultH,
-  };
-}
-
-function groupContains(group: AppNode, x: number, y: number): boolean {
-  const { width, height } = getNodeBoxSize(group);
-  return (
-    x >= group.position.x &&
-    x <= group.position.x + width &&
-    y >= group.position.y &&
-    y <= group.position.y + height
-  );
-}
-
-function ensureParentsBeforeChildren(nds: AppNode[]): AppNode[] {
-  const groups = nds.filter((n) => n.type === 'groupNode');
-  const others = nds.filter((n) => n.type !== 'groupNode');
-  return [...groups, ...others];
-}
-
-function sanitizeNodes(nds: AppNode[]): AppNode[] {
-  return ensureParentsBeforeChildren(
-    nds.map((n) => {
-      const cleaned = { ...n, selected: false, dragging: false };
-      if ('extent' in cleaned) {
-        delete cleaned.extent;
-      }
-      return cleaned as AppNode;
-    })
-  );
-}
-
-function sanitizeEdges(eds: AppEdge[]): AppEdge[] {
-  return eds.map((e) => {
-    const cleanData = e.data ? { ...e.data } : undefined;
-    if (cleanData) {
-      delete (cleanData as Record<string, unknown>).paused;
-      delete (cleanData as Record<string, unknown>).speedMultiplier;
-    }
-    const cleanStyle = e.style ? { ...e.style } : undefined;
-    if (cleanStyle && 'opacity' in cleanStyle) {
-      delete cleanStyle.opacity;
-    }
-    return {
-      ...e,
-      selected: false,
-      ...(cleanStyle && Object.keys(cleanStyle).length > 0 ? { style: cleanStyle } : { style: undefined }),
-      ...(cleanData ? { data: cleanData } : {}),
-    } as AppEdge;
-  });
-}
-
-function getInitialTheme(): 'dark' | 'light' {
-  try {
-    const saved = window.localStorage.getItem('schemal-theme');
-    if (saved === 'light' || saved === 'dark') return saved;
-  } catch (err) {
-    console.warn('No se pudo leer la preferencia de tema en localStorage.', err);
-  }
-  return 'dark';
-}
-
-function getAbsolutePosition(node: AppNode, allNodes: AppNode[]): { x: number; y: number } {
-  if (!node.parentId) return node.position;
-  const parent = allNodes.find((n) => n.id === node.parentId);
-  if (!parent) return node.position;
-  return {
-    x: parent.position.x + node.position.x,
-    y: parent.position.y + node.position.y,
-  };
-}
-
 function SchemalWorkspace() {
   const reactFlow = useReactFlow<AppNode, AppEdge>();
   const canvasWrapperRef = useRef<HTMLDivElement | null>(null);
 
-  const [projects, setProjects] = useState<ArchProject[]>([]);
-  const [activeProjectMeta, setActiveProjectMeta] = useState<Omit<ArchProject, 'nodes' | 'edges'> | null>(
-    null
-  );
   const [nodes, setNodes, onNodesChange] = useNodesState<AppNode>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<AppEdge>([]);
 
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
 
-  const [theme, setTheme] = useState<'dark' | 'light'>(getInitialTheme);
-  const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'error'>('saved');
+  const { theme, toggleTheme } = useTheme();
+
+  const [notice, setNotice] = useState<string | null>(null);
 
   // Simulation & Focus
   const [isPlaying, setIsPlaying] = useState(true);
@@ -282,38 +122,82 @@ function SchemalWorkspace() {
 
   const [leftSidebarOpen, setLeftSidebarOpen] = useState(!IS_EMBED);
   const [rightSidebarOpen, setRightSidebarOpen] = useState(!IS_EMBED);
-  const [isFullscreen, setIsFullscreen] = useState(false);
-  const [interactionMode, setInteractionMode] = useState<'move' | 'connect' | 'pan'>(
+  const [interactionMode, setInteractionMode] = useState<InteractionMode>(
     IS_EMBED ? 'pan' : 'move'
   );
   const isCanvasLocked = interactionMode === 'pan';
   const [connectSourceId, setConnectSourceId] = useState<string | null>(null);
-  const preFullscreenPanelsRef = useRef<{ left: boolean; right: boolean }>({
-    left: true,
-    right: true,
-  });
-
-  // Bounded Undo / Redo stacks (deduplicated structural snapshots)
-  const [past, setPast] = useState<HistorySnapshot[]>([]);
-  const [future, setFuture] = useState<HistorySnapshot[]>([]);
-  const isHydratingRef = useRef(true);
-  const lastTextHistoryAtRef = useRef<number>(0);
-  const lastTextHistoryKeyRef = useRef<string>('');
-  const lastSavedSignatureRef = useRef<string>('');
-  const autoSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
   const nodesRef = useRef(nodes);
   nodesRef.current = nodes;
   const edgesRef = useRef(edges);
   edgesRef.current = edges;
-  const activeProjectMetaRef = useRef(activeProjectMeta);
-  activeProjectMetaRef.current = activeProjectMeta;
   const interactionModeRef = useRef(interactionMode);
   interactionModeRef.current = interactionMode;
+  const leaveConnectMode = useCallback(() => {
+    setInteractionMode((mode) => (mode === 'connect' ? 'move' : mode));
+    setConnectSourceId(null);
+  }, []);
+  const { isFullscreen, toggleFullscreen } = useFullscreen({
+    leftSidebarOpen,
+    rightSidebarOpen,
+    setLeftSidebarOpen,
+    setRightSidebarOpen,
+    anyModalOpen,
+    onEnter: leaveConnectMode,
+  });
   const isFullscreenRef = useRef(isFullscreen);
   isFullscreenRef.current = isFullscreen;
   const edgeDragSnapshotRef = useRef<HistorySnapshot | null>(null);
   const resizeStartSnapshotRef = useRef<HistorySnapshot | null>(null);
+
+  const restoreSnapshot = useCallback(
+    (snap: HistorySnapshot) => {
+      const nextNodeId = snap.nodes.some((n) => n.id === selectedNodeId) ? selectedNodeId : null;
+      const nextEdgeId = snap.edges.some((e) => e.id === selectedEdgeId) ? selectedEdgeId : null;
+      setNodes(snap.nodes.map((n) => ({ ...n, selected: n.id === nextNodeId })));
+      setEdges(snap.edges.map((e) => ({ ...e, selected: e.id === nextEdgeId })));
+      setSelectedNodeId(nextNodeId);
+      setSelectedEdgeId(nextEdgeId);
+      setFocusNodeId((id) => (snap.nodes.some((n) => n.id === id) ? id : null));
+      setConnectSourceId((id) => (snap.nodes.some((n) => n.id === id) ? id : null));
+    },
+    [selectedEdgeId, selectedNodeId, setEdges, setNodes]
+  );
+  const { canUndo, canRedo, pushHistory, recordEdit, undo, redo, resetHistory } = useHistory(
+    nodesRef,
+    edgesRef,
+    restoreSnapshot
+  );
+
+  const handleProjectLoaded = useCallback(() => {
+    resetHistory();
+    setSelectedNodeId(null);
+    setSelectedEdgeId(null);
+    setFocusNodeId(null);
+    setConnectSourceId(null);
+  }, [resetHistory]);
+  const {
+    projects,
+    activeProjectMeta,
+    saveStatus,
+    renameProject,
+    handleSelectTemplate,
+    handleCreateBlank,
+    handleSelectProject,
+    handleDuplicateProject,
+    handleDeleteProject,
+    handleImportProject,
+    handleImportBackup,
+  } = useProjects({
+    nodes,
+    edges,
+    nodesRef,
+    edgesRef,
+    setNodes,
+    setEdges,
+    onProjectLoaded: handleProjectLoaded,
+    onNotice: setNotice,
+  });
 
   const clearCanvasSelection = useCallback(() => {
     setSelectedNodeId(null);
@@ -346,7 +230,7 @@ function SchemalWorkspace() {
   );
 
   const handleChangeInteractionMode = useCallback(
-    (mode: 'move' | 'connect' | 'pan') => {
+    (mode: InteractionMode) => {
       setInteractionMode(mode);
       setConnectSourceId(null);
       if (mode === 'pan') {
@@ -373,329 +257,6 @@ function SchemalWorkspace() {
     []
   );
 
-  const getSnapshotSignature = useCallback(
-    (snapNodes: AppNode[], snapEdges: AppEdge[]) =>
-      JSON.stringify({
-        nodes: snapNodes.map((n) => ({
-          id: n.id,
-          type: n.type,
-          x: Math.round(n.position.x),
-          y: Math.round(n.position.y),
-          parentId: n.parentId ?? null,
-          w: n.width ?? n.style?.width ?? null,
-          h: n.height ?? n.style?.height ?? null,
-          data: n.data,
-        })),
-        edges: snapEdges.map((e) => ({
-          id: e.id,
-          source: e.source,
-          target: e.target,
-          sh: e.sourceHandle ?? null,
-          th: e.targetHandle ?? null,
-          data: e.data,
-        })),
-      }),
-    []
-  );
-
-  const getProjectSignature = useCallback(
-    (
-      meta: Pick<ArchProject, 'id' | 'name' | 'description'>,
-      snapNodes: AppNode[],
-      snapEdges: AppEdge[]
-    ) =>
-      JSON.stringify({
-        id: meta.id,
-        name: meta.name,
-        description: meta.description,
-        graph: getSnapshotSignature(snapNodes, snapEdges),
-      }),
-    [getSnapshotSignature]
-  );
-
-  const pushHistory = useCallback(
-    (snapshotNodes: AppNode[], snapshotEdges: AppEdge[]) => {
-      const sig = getSnapshotSignature(snapshotNodes, snapshotEdges);
-      setPast((prev) => {
-        const last = prev[prev.length - 1];
-        if (last && getSnapshotSignature(last.nodes, last.edges) === sig) {
-          return prev;
-        }
-        return [
-          ...prev.slice(-(MAX_HISTORY - 1)),
-          {
-            nodes: sanitizeNodes(structuredClone(snapshotNodes)),
-            edges: sanitizeEdges(structuredClone(snapshotEdges)),
-          },
-        ];
-      });
-      setFuture([]);
-    },
-    [getSnapshotSignature]
-  );
-
-  const cancelPendingSave = useCallback(() => {
-    if (autoSaveTimerRef.current !== null) {
-      clearTimeout(autoSaveTimerRef.current);
-      autoSaveTimerRef.current = null;
-    }
-    setSaveStatus('saved');
-  }, []);
-
-  const flushCurrentProject = useCallback(async () => {
-    if (autoSaveTimerRef.current !== null) {
-      clearTimeout(autoSaveTimerRef.current);
-      autoSaveTimerRef.current = null;
-    }
-    const meta = activeProjectMetaRef.current;
-    if (IS_EMBED || !meta || isHydratingRef.current) return;
-
-    const cleanNodes = sanitizeNodes(nodesRef.current);
-    const cleanEdges = sanitizeEdges(edgesRef.current);
-    const sig = getProjectSignature(meta, cleanNodes, cleanEdges);
-    if (sig === lastSavedSignatureRef.current) {
-      setSaveStatus('saved');
-      return;
-    }
-
-    const fullProject: ArchProject = {
-      ...meta,
-      updatedAt: Date.now(),
-      nodes: cleanNodes,
-      edges: cleanEdges,
-    };
-
-    try {
-      await saveProject(fullProject);
-      lastSavedSignatureRef.current = sig;
-      setProjects(await listProjects());
-      setSaveStatus('saved');
-    } catch (err) {
-      console.warn('No se pudo guardar el proyecto en IndexedDB.', err);
-      setSaveStatus('error');
-    }
-  }, [getProjectSignature]);
-
-  // Theme sync with <html> + localStorage persistence
-  useEffect(() => {
-    const root = document.documentElement;
-    if (theme === 'dark') {
-      root.classList.add('dark');
-    } else {
-      root.classList.remove('dark');
-    }
-    try {
-      window.localStorage.setItem('schemal-theme', theme);
-    } catch (err) {
-      console.warn('No se pudo guardar la preferencia de tema en localStorage.', err);
-    }
-  }, [theme]);
-
-  const enterFullscreen = useCallback(async () => {
-    preFullscreenPanelsRef.current = {
-      left: leftSidebarOpen,
-      right: rightSidebarOpen,
-    };
-    setLeftSidebarOpen(false);
-    setRightSidebarOpen(false);
-    if (interactionModeRef.current === 'connect') {
-      setInteractionMode('move');
-      setConnectSourceId(null);
-    }
-    setIsFullscreen(true);
-    try {
-      if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
-        await document.documentElement.requestFullscreen();
-      }
-    } catch (err) {
-      console.warn('No se pudo activar pantalla completa nativa; usando modo zen.', err);
-    }
-    requestAnimationFrame(() => {
-      reactFlow.fitView({ padding: 0.1, duration: 280 });
-    });
-  }, [leftSidebarOpen, reactFlow, rightSidebarOpen]);
-
-  const exitFullscreen = useCallback(async () => {
-    setIsFullscreen(false);
-    setLeftSidebarOpen(preFullscreenPanelsRef.current.left);
-    setRightSidebarOpen(preFullscreenPanelsRef.current.right);
-    try {
-      if (document.fullscreenElement && document.exitFullscreen) {
-        await document.exitFullscreen();
-      }
-    } catch (err) {
-      console.warn('No se pudo salir de pantalla completa nativa.', err);
-    }
-    requestAnimationFrame(() => {
-      reactFlow.fitView({ padding: 0.14, duration: 280 });
-    });
-  }, [reactFlow]);
-
-  const handleToggleFullscreen = useCallback(() => {
-    if (isFullscreen) {
-      void exitFullscreen();
-    } else {
-      void enterFullscreen();
-    }
-  }, [enterFullscreen, exitFullscreen, isFullscreen]);
-
-  // Keep React state in sync when user exits native fullscreen via Esc
-  useEffect(() => {
-    const onFullscreenChange = () => {
-      if (!document.fullscreenElement && isFullscreen) {
-        setIsFullscreen(false);
-        setLeftSidebarOpen(preFullscreenPanelsRef.current.left);
-        setRightSidebarOpen(preFullscreenPanelsRef.current.right);
-        requestAnimationFrame(() => {
-          reactFlow.fitView({ padding: 0.14, duration: 240 });
-        });
-      }
-    };
-    const onEscZen = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isFullscreen && !document.fullscreenElement && !anyModalOpen) {
-        void exitFullscreen();
-      }
-    };
-    document.addEventListener('fullscreenchange', onFullscreenChange);
-    window.addEventListener('keydown', onEscZen);
-    return () => {
-      document.removeEventListener('fullscreenchange', onFullscreenChange);
-      window.removeEventListener('keydown', onEscZen);
-    };
-  }, [anyModalOpen, exitFullscreen, isFullscreen, reactFlow]);
-
-  const loadProjectIntoCanvas = useCallback(
-    (proj: ArchProject) => {
-      cancelPendingSave();
-      isHydratingRef.current = true;
-      const cleanNodes = sanitizeNodes(proj.nodes);
-      const cleanEdges = sanitizeEdges(proj.edges);
-      const meta = {
-        id: proj.id,
-        name: proj.name,
-        description: proj.description,
-        createdAt: proj.createdAt,
-        updatedAt: proj.updatedAt,
-      };
-      activeProjectMetaRef.current = meta;
-      lastSavedSignatureRef.current = getProjectSignature(meta, cleanNodes, cleanEdges);
-      setActiveProjectMeta(meta);
-      setNodes(cleanNodes);
-      setEdges(cleanEdges);
-      setPast([]);
-      setFuture([]);
-      lastTextHistoryAtRef.current = 0;
-      lastTextHistoryKeyRef.current = '';
-      setSelectedNodeId(null);
-      setSelectedEdgeId(null);
-      setFocusNodeId(null);
-      setConnectSourceId(null);
-      if (!IS_EMBED) {
-        setLastActiveProjectId(proj.id).catch((err) => {
-          console.warn('No se pudo guardar el último proyecto activo en IndexedDB.', err);
-        });
-      }
-      requestAnimationFrame(() => {
-        reactFlow.fitView({ padding: 0.16, duration: 280 });
-        isHydratingRef.current = false;
-      });
-      if (IS_EMBED) {
-        // En iframes los nodos se miden después del primer frame: reencuadrar al terminar.
-        setTimeout(() => reactFlow.fitView({ padding: 0.08 }), 450);
-      }
-    },
-    [cancelPendingSave, getProjectSignature, reactFlow, setEdges, setNodes]
-  );
-
-  // Guarda y refresca la lista; si IndexedDB falla, los proyectos siguen en memoria.
-  const storeProjects = useCallback(async (toStore: ArchProject[]) => {
-    try {
-      for (const proj of toStore) {
-        await saveProject(proj);
-      }
-      setProjects(await listProjects());
-    } catch (err) {
-      console.warn('No se pudo guardar en IndexedDB; cargando en memoria.', err);
-      const ids = new Set(toStore.map((p) => p.id));
-      setProjects((prev) => [...toStore, ...prev.filter((p) => !ids.has(p.id))]);
-    }
-  }, []);
-
-  const tryLoadShareHash = useCallback(async (): Promise<boolean> => {
-    const hash = window.location.hash;
-    if (!hash.startsWith('#share=')) return false;
-
-    let sharedProject: ArchProject;
-    try {
-      const token = hash.slice('#share='.length);
-      sharedProject = decodeShareTokenToProject(token);
-    } catch (err) {
-      console.warn('Token de enlace compartido inválido; cargando proyectos locales.', err);
-      return false;
-    }
-
-    await storeProjects([sharedProject]);
-    loadProjectIntoCanvas(sharedProject);
-    window.history.replaceState(null, '', window.location.pathname + window.location.search);
-    return true;
-  }, [loadProjectIntoCanvas, storeProjects]);
-
-  // Initial load from shared URL hash or IndexedDB
-  useEffect(() => {
-    let cancelled = false;
-    async function init() {
-      // Modo embed (?embed=1): solo memoria, sin IndexedDB. Pensado para iframes y capturas.
-      if (IS_EMBED) {
-        let proj: ArchProject | null = null;
-        const hash = window.location.hash;
-        if (hash.startsWith('#share=')) {
-          try {
-            proj = decodeShareTokenToProject(hash.slice('#share='.length));
-          } catch (err) {
-            console.warn('Token de enlace compartido inválido en modo embed.', err);
-          }
-        }
-        proj ??= createProjectFromTemplate(ARCHITECTURE_TEMPLATES[1]);
-        if (cancelled) return;
-        setProjects([proj]);
-        loadProjectIntoCanvas(proj);
-        return;
-      }
-      try {
-        const loadedShare = await tryLoadShareHash();
-        if (loadedShare || cancelled) return;
-
-        const stored = await listProjects();
-        if (cancelled) return;
-
-        if (stored.length > 0) {
-          setProjects(stored);
-          const lastId = await getLastActiveProjectId();
-          if (cancelled) return;
-          const target = stored.find((p) => p.id === lastId) ?? stored[0];
-          loadProjectIntoCanvas(target);
-        } else {
-          // Seed initial project with Intermediate template so user sees live flows immediately
-          const initial = createProjectFromTemplate(ARCHITECTURE_TEMPLATES[1]);
-          await saveProject(initial);
-          if (cancelled) return;
-          setProjects([initial]);
-          loadProjectIntoCanvas(initial);
-        }
-      } catch (err) {
-        console.warn('Error al inicializar IndexedDB; cargando plantilla por defecto.', err);
-        if (cancelled) return;
-        const fallback = createProjectFromTemplate(ARCHITECTURE_TEMPLATES[0]);
-        setProjects([fallback]);
-        loadProjectIntoCanvas(fallback);
-      }
-    }
-    void init();
-    return () => {
-      cancelled = true;
-    };
-  }, [loadProjectIntoCanvas, tryLoadShareHash]);
-
   // En modo embed, reencuadrar cuando el iframe cambie de tamaño
   useEffect(() => {
     if (!IS_EMBED) return;
@@ -710,88 +271,6 @@ function SchemalWorkspace() {
       if (t) clearTimeout(t);
     };
   }, [reactFlow]);
-
-  // Support pasting a #share= link into an already-open tab
-  useEffect(() => {
-    if (IS_EMBED) return;
-    const onHashChange = () => {
-      if (window.location.hash.startsWith('#share=')) {
-        void (async () => {
-          await flushCurrentProject();
-          await tryLoadShareHash();
-        })();
-      }
-    };
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
-  }, [flushCurrentProject, tryLoadShareHash]);
-
-  // Debounced auto-save to IndexedDB (skips no-op selection/measurement updates)
-  useEffect(() => {
-    if (IS_EMBED || !activeProjectMeta || isHydratingRef.current) return;
-
-    const sig = getProjectSignature(activeProjectMeta, nodes, edges);
-    if (sig === lastSavedSignatureRef.current) {
-      setSaveStatus('saved');
-      return;
-    }
-
-    setSaveStatus('saving');
-    if (autoSaveTimerRef.current !== null) {
-      clearTimeout(autoSaveTimerRef.current);
-    }
-
-    const targetId = activeProjectMeta.id;
-    autoSaveTimerRef.current = setTimeout(() => {
-      autoSaveTimerRef.current = null;
-      const meta = activeProjectMetaRef.current;
-      if (!meta || meta.id !== targetId) return;
-
-      const cleanNodes = sanitizeNodes(nodesRef.current);
-      const cleanEdges = sanitizeEdges(edgesRef.current);
-      const latestSig = getProjectSignature(meta, cleanNodes, cleanEdges);
-      const fullProject: ArchProject = {
-        ...meta,
-        updatedAt: Date.now(),
-        nodes: cleanNodes,
-        edges: cleanEdges,
-      };
-
-      void (async () => {
-        let status: 'saved' | 'error' = 'saved';
-        try {
-          await saveProject(fullProject);
-          lastSavedSignatureRef.current = latestSig;
-          setProjects(await listProjects());
-        } catch (err) {
-          console.warn('Error al guardar cambios en IndexedDB.', err);
-          status = 'error';
-        }
-        // Si hay otro guardado programado, es ese el que debe informar el estado.
-        if (activeProjectMetaRef.current?.id === targetId && autoSaveTimerRef.current === null) {
-          setSaveStatus(status);
-        }
-      })();
-    }, 750);
-
-    return () => {
-      if (autoSaveTimerRef.current !== null) {
-        clearTimeout(autoSaveTimerRef.current);
-        autoSaveTimerRef.current = null;
-      }
-    };
-  }, [activeProjectMeta, edges, getProjectSignature, nodes]);
-
-  // Flush unsaved edits when hiding/closing the browser tab
-  useEffect(() => {
-    const onVisibilityChange = () => {
-      if (document.visibilityState === 'hidden') {
-        void flushCurrentProject();
-      }
-    };
-    document.addEventListener('visibilitychange', onVisibilityChange);
-    return () => document.removeEventListener('visibilitychange', onVisibilityChange);
-  }, [flushCurrentProject]);
 
   const currentProject: ArchProject = useMemo(
     () => ({
@@ -819,49 +298,6 @@ function SchemalWorkspace() {
       ? projects.map((p) => (p.id === activeProjectMeta.id ? { ...liveProject, updatedAt: p.updatedAt } : p))
       : [liveProject, ...projects];
   }, [activeProjectMeta, currentProject, edges, nodes, projects, projectsModalOpen]);
-
-  // Undo / Redo handlers (reconciles selection and ignores no-op duplicates)
-  const restoreSnapshot = useCallback(
-    (snap: HistorySnapshot) => {
-      lastTextHistoryAtRef.current = 0;
-      lastTextHistoryKeyRef.current = '';
-      const nextNodeId = snap.nodes.some((n) => n.id === selectedNodeId) ? selectedNodeId : null;
-      const nextEdgeId = snap.edges.some((e) => e.id === selectedEdgeId) ? selectedEdgeId : null;
-      setNodes(snap.nodes.map((n) => ({ ...n, selected: n.id === nextNodeId })));
-      setEdges(snap.edges.map((e) => ({ ...e, selected: e.id === nextEdgeId })));
-      setSelectedNodeId(nextNodeId);
-      setSelectedEdgeId(nextEdgeId);
-      setFocusNodeId((id) => (snap.nodes.some((n) => n.id === id) ? id : null));
-      setConnectSourceId((id) => (snap.nodes.some((n) => n.id === id) ? id : null));
-    },
-    [selectedEdgeId, selectedNodeId, setEdges, setNodes]
-  );
-
-  const takeSnapshot = useCallback(
-    (): HistorySnapshot => ({
-      nodes: sanitizeNodes(structuredClone(nodesRef.current)),
-      edges: sanitizeEdges(structuredClone(edgesRef.current)),
-    }),
-    []
-  );
-
-  const handleUndo = useCallback(() => {
-    const previous = past[past.length - 1];
-    if (!previous) return;
-    const current = takeSnapshot();
-    setPast((p) => p.slice(0, -1));
-    setFuture((f) => [current, ...f]);
-    restoreSnapshot(previous);
-  }, [past, restoreSnapshot, takeSnapshot]);
-
-  const handleRedo = useCallback(() => {
-    const next = future[0];
-    if (!next) return;
-    const current = takeSnapshot();
-    setFuture((f) => f.slice(1));
-    setPast((p) => [...p, current]);
-    restoreSnapshot(next);
-  }, [future, restoreSnapshot, takeSnapshot]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -900,13 +336,13 @@ function SchemalWorkspace() {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.repeat) {
         e.preventDefault();
         if (e.shiftKey) {
-          handleRedo();
+          redo();
         } else {
-          handleUndo();
+          undo();
         }
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y' && !e.repeat) {
         e.preventDefault();
-        handleRedo();
+        redo();
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -915,8 +351,8 @@ function SchemalWorkspace() {
     anyModalOpen,
     connectSourceId,
     handleChangeInteractionMode,
-    handleRedo,
-    handleUndo,
+    redo,
+    undo,
     interactionMode,
     isFullscreen,
   ]);
@@ -1228,15 +664,7 @@ function SchemalWorkspace() {
         !dragStartSnapshotRef.current &&
         changes.some((c) => c.type === 'position' && c.dragging === false);
       if (isKeyboardMove) {
-        const now = Date.now();
-        if (
-          lastTextHistoryKeyRef.current !== 'keyboard-move' ||
-          now - lastTextHistoryAtRef.current > 650
-        ) {
-          pushHistory(nodesRef.current, edgesRef.current);
-        }
-        lastTextHistoryAtRef.current = now;
-        lastTextHistoryKeyRef.current = 'keyboard-move';
+        recordEdit('keyboard-move');
       }
 
       const removedIds = changes.filter((c) => c.type === 'remove').map((c) => c.id);
@@ -1275,10 +703,10 @@ function SchemalWorkspace() {
       connectSourceId,
       edges,
       focusNodeId,
-      getSnapshotSignature,
       nodes,
       onNodesChange,
       pushHistory,
+      recordEdit,
       selectedNodeId,
       setNodes,
     ]
@@ -1320,39 +748,19 @@ function SchemalWorkspace() {
       patch: Partial<TechNodeData | GroupNodeData | FlowchartNodeData>,
       discrete = false
     ) => {
-      const now = Date.now();
-      const fieldKey = `node:${id}:${Object.keys(patch).sort().join(',')}`;
-      if (
-        discrete ||
-        lastTextHistoryKeyRef.current !== fieldKey ||
-        now - lastTextHistoryAtRef.current > 650
-      ) {
-        pushHistory(nodes, edges);
-      }
-      lastTextHistoryAtRef.current = discrete ? 0 : now;
-      lastTextHistoryKeyRef.current = discrete ? '' : fieldKey;
+      recordEdit(discrete ? undefined : `node:${id}:${Object.keys(patch).sort().join(',')}`);
       setNodes((nds) =>
         nds.map((n) =>
           n.id === id ? ({ ...n, data: { ...n.data, ...patch } } as AppNode) : n
         )
       );
     },
-    [edges, nodes, pushHistory, setNodes]
+    [recordEdit, setNodes]
   );
 
   const handleUpdateEdgeData = useCallback(
     (id: string, patch: Partial<FlowEdgeData>, discrete = false) => {
-      const now = Date.now();
-      const fieldKey = `edge:${id}:${Object.keys(patch).sort().join(',')}`;
-      if (
-        discrete ||
-        lastTextHistoryKeyRef.current !== fieldKey ||
-        now - lastTextHistoryAtRef.current > 650
-      ) {
-        pushHistory(nodes, edges);
-      }
-      lastTextHistoryAtRef.current = discrete ? 0 : now;
-      lastTextHistoryKeyRef.current = discrete ? '' : fieldKey;
+      recordEdit(discrete ? undefined : `edge:${id}:${Object.keys(patch).sort().join(',')}`);
       setEdges((eds) =>
         eds.map((e) =>
           e.id === id
@@ -1368,7 +776,7 @@ function SchemalWorkspace() {
         )
       );
     },
-    [edges, nodes, pushHistory, setEdges]
+    [recordEdit, setEdges]
   );
 
   const handleDeleteNode = useCallback(
@@ -1468,129 +876,6 @@ function SchemalWorkspace() {
     [edges, nodes, pushHistory, reactFlow, setEdges, setNodes]
   );
 
-  // Project Management
-  const handleSelectTemplate = useCallback(
-    async (template: ArchitectureTemplate) => {
-      await flushCurrentProject();
-      const newProj = createProjectFromTemplate(template);
-      await storeProjects([newProj]);
-      loadProjectIntoCanvas(newProj);
-    },
-    [flushCurrentProject, loadProjectIntoCanvas, storeProjects]
-  );
-
-  const handleCreateBlank = useCallback(async () => {
-    await flushCurrentProject();
-    const newProj = createBlankProject(`Arquitectura ${projects.length + 1}`);
-    await storeProjects([newProj]);
-    loadProjectIntoCanvas(newProj);
-  }, [flushCurrentProject, loadProjectIntoCanvas, projects.length, storeProjects]);
-
-  const handleSelectProject = useCallback(
-    async (id: string) => {
-      if (id === activeProjectMetaRef.current?.id) return;
-      await flushCurrentProject();
-      try {
-        const latest = await listProjects();
-        setProjects(latest);
-        const found = latest.find((p) => p.id === id);
-        if (found) {
-          loadProjectIntoCanvas(found);
-          return;
-        }
-      } catch (err) {
-        console.warn('No se pudo leer la lista de proyectos desde IndexedDB.', err);
-      }
-      const fallback = projects.find((p) => p.id === id);
-      if (fallback) loadProjectIntoCanvas(fallback);
-    },
-    [flushCurrentProject, loadProjectIntoCanvas, projects]
-  );
-
-  const handleDuplicateProject = useCallback(
-    async (proj: ArchProject) => {
-      await flushCurrentProject();
-      const now = Date.now();
-      const copy: ArchProject = {
-        ...structuredClone(proj),
-        id: `proj_${now}_${Math.random().toString(36).slice(2, 6)}`,
-        name: `${proj.name.trim() || 'Sin título'} (Copia)`,
-        createdAt: now,
-        updatedAt: now,
-        nodes: sanitizeNodes(proj.nodes),
-        edges: sanitizeEdges(proj.edges),
-      };
-      await storeProjects([copy]);
-      loadProjectIntoCanvas(copy);
-    },
-    [flushCurrentProject, loadProjectIntoCanvas, storeProjects]
-  );
-
-  const handleDeleteProject = useCallback(
-    async (id: string) => {
-      const isDeletingActive = activeProjectMetaRef.current?.id === id;
-      if (isDeletingActive) {
-        cancelPendingSave();
-      }
-      let remaining: ArchProject[];
-      try {
-        await deleteDbProject(id);
-        remaining = await listProjects();
-      } catch (err) {
-        console.warn('No se pudo eliminar el proyecto de IndexedDB.', err);
-        remaining = projects.filter((p) => p.id !== id);
-      }
-
-      if (remaining.length === 0) {
-        const fallback = createBlankProject('Arquitectura 1');
-        try {
-          await saveProject(fallback);
-          remaining = await listProjects();
-        } catch {
-          remaining = [fallback];
-        }
-        setProjects(remaining);
-        loadProjectIntoCanvas(remaining[0]);
-        return;
-      }
-
-      setProjects(remaining);
-      if (isDeletingActive) {
-        loadProjectIntoCanvas(remaining[0]);
-      }
-    },
-    [cancelPendingSave, loadProjectIntoCanvas, projects]
-  );
-
-  const handleImportProject = useCallback(
-    async (proj: ArchProject) => {
-      await flushCurrentProject();
-      const cleanProj: ArchProject = {
-        ...proj,
-        nodes: sanitizeNodes(proj.nodes),
-        edges: sanitizeEdges(proj.edges),
-      };
-      await storeProjects([cleanProj]);
-      loadProjectIntoCanvas(cleanProj);
-    },
-    [flushCurrentProject, loadProjectIntoCanvas, storeProjects]
-  );
-
-  const handleImportBackup = useCallback(
-    async (importedList: ArchProject[]) => {
-      if (importedList.length === 0) return;
-      await flushCurrentProject();
-      const cleanedList = importedList.map((proj) => ({
-        ...proj,
-        nodes: sanitizeNodes(proj.nodes),
-        edges: sanitizeEdges(proj.edges),
-      }));
-      await storeProjects(cleanedList);
-      loadProjectIntoCanvas(cleanedList[0]);
-    },
-    [flushCurrentProject, loadProjectIntoCanvas, storeProjects]
-  );
-
   // Compute Flow Trace dimming and simulation runtime properties for display
   const trace = useMemo(
     () => computeFlowTrace(focusNodeId, edges),
@@ -1678,20 +963,18 @@ function SchemalWorkspace() {
           rel="noopener"
           className="fixed right-3 top-3 z-50 rounded border border-neutral-300 dark:border-neutral-700 bg-white/95 dark:bg-neutral-900/95 px-2.5 py-1.5 text-xs font-medium text-neutral-800 dark:text-neutral-100 shadow-sm hover:bg-neutral-100 dark:hover:bg-neutral-800"
         >
-          Abrir en Schemal ↗
+          Abrir en Schemal
         </a>
       )}
       {!isFullscreen && !IS_EMBED && (
         <TopBar
           projectName={activeProjectMeta?.name ?? 'Schemal'}
-          onRenameProject={(name) =>
-            setActiveProjectMeta((prev) => (prev ? { ...prev, name } : prev))
-          }
+          onRenameProject={renameProject}
           saveStatus={saveStatus}
-          canUndo={past.length > 0}
-          canRedo={future.length > 0}
-          onUndo={handleUndo}
-          onRedo={handleRedo}
+          canUndo={canUndo}
+          canRedo={canRedo}
+          onUndo={undo}
+          onRedo={redo}
           isPlaying={isPlaying}
           onTogglePlay={() => setIsPlaying((p) => !p)}
           speedMultiplier={speedMultiplier}
@@ -1700,7 +983,7 @@ function SchemalWorkspace() {
           onClearFocus={() => setFocusNodeId(null)}
           onAutoLayout={handleAutoLayout}
           theme={theme}
-          onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+          onToggleTheme={toggleTheme}
           onOpenProjects={() => setProjectsModalOpen(true)}
           onSelectTemplate={handleSelectTemplate}
           onOpenShare={() => setShareModalOpen(true)}
@@ -1724,140 +1007,35 @@ function SchemalWorkspace() {
           data-canvas-locked={isCanvasLocked ? 'true' : 'false'}
           className="relative flex-1 h-full"
         >
-          {/* Floating toggles when sidebars are hidden */}
-          {!leftSidebarOpen && !IS_EMBED && (
-            <button
-              type="button"
-              onClick={() => setLeftSidebarOpen(true)}
-              className="schemal-hud absolute left-3 top-3 z-20 inline-flex items-center gap-1.5 rounded border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 px-3 py-1.5 text-xs font-medium text-neutral-700 dark:text-neutral-200 hover:border-blue-600 transition-colors"
+          <CanvasHud
+            projectName={activeProjectMeta?.name ?? 'Schemal'}
+            leftSidebarOpen={leftSidebarOpen}
+            rightSidebarOpen={rightSidebarOpen}
+            hasSelection={Boolean(selectedNode || selectedEdge)}
+            hasConnectSource={connectSourceId !== null}
+            isFullscreen={isFullscreen}
+            isPlaying={isPlaying}
+            interactionMode={interactionMode}
+            onOpenLeft={() => setLeftSidebarOpen(true)}
+            onOpenRight={() => setRightSidebarOpen(true)}
+            onTogglePlay={() => setIsPlaying((p) => !p)}
+            onFitView={() => reactFlow.fitView({ padding: 0.1, duration: 280 })}
+            onToggleFullscreen={toggleFullscreen}
+            onChangeInteractionMode={handleChangeInteractionMode}
+          />
+
+          {notice && (
+            <div
+              role="alert"
+              className="schemal-hud absolute bottom-4 left-1/2 z-30 flex max-w-[90%] -translate-x-1/2 items-center gap-2.5 rounded border border-rose-500 bg-white dark:bg-neutral-950 px-3 py-2 text-xs text-neutral-800 dark:text-neutral-100"
             >
-              <PanelLeftOpen className="h-3.5 w-3.5 text-neutral-500" />
-              Módulos
-            </button>
-          )}
-
-          {!rightSidebarOpen && !isFullscreen && (selectedNode || selectedEdge) && (
-            <button
-              type="button"
-              onClick={() => setRightSidebarOpen(true)}
-              className="schemal-hud absolute right-3 top-3 z-20 inline-flex items-center gap-1.5 rounded border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 px-3 py-1.5 text-xs font-medium text-neutral-700 dark:text-neutral-200 hover:border-blue-600 transition-colors"
-            >
-              <PanelRightOpen className="h-3.5 w-3.5 text-neutral-500" />
-              Inspector
-            </button>
-          )}
-
-          {/* Fullscreen presentation HUD */}
-          {isFullscreen && (
-            <div className="schemal-hud absolute right-3 top-3 z-20 flex items-center gap-1.5 rounded border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 p-1">
-              <span className="hidden sm:inline px-2 text-xs font-medium text-neutral-700 dark:text-neutral-200 max-w-[180px] truncate">
-                {activeProjectMeta?.name ?? 'Schemal'}
-              </span>
-              <div className="hidden sm:block h-4 w-px bg-neutral-200 dark:bg-neutral-800" />
+              <span>{notice}</span>
               <button
                 type="button"
-                onClick={() => setIsPlaying((p) => !p)}
-                title={isPlaying ? 'Pausar flujos' : 'Reanudar flujos'}
-                className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                onClick={() => setNotice(null)}
+                className="shrink-0 rounded border border-neutral-200 dark:border-neutral-800 px-2 py-0.5 text-[11px] font-medium text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800"
               >
-                {isPlaying ? (
-                  <Pause className="h-3.5 w-3.5 text-neutral-600 dark:text-neutral-300" />
-                ) : (
-                  <Play className="h-3.5 w-3.5 text-neutral-400" />
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={() => reactFlow.fitView({ padding: 0.1, duration: 280 })}
-                title="Encuadrar diagrama completo"
-                className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800"
-              >
-                <Scan className="h-3.5 w-3.5 text-neutral-500" />
-                <span className="hidden md:inline">Encuadrar</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleChangeInteractionMode(isCanvasLocked ? 'move' : 'pan')}
-                title={
-                  isCanvasLocked
-                    ? 'Desbloquear edición del diagrama'
-                    : 'Bloquear elementos para desplazarse libremente'
-                }
-                className={`inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium transition-colors ${
-                  isCanvasLocked
-                    ? 'bg-blue-600 text-white'
-                    : 'text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800'
-                }`}
-              >
-                {isCanvasLocked ? <Lock className="h-3.5 w-3.5" /> : <LockOpen className="h-3.5 w-3.5 text-neutral-500" />}
-                <span className="hidden md:inline">{isCanvasLocked ? 'Bloqueado' : 'Bloquear'}</span>
-              </button>
-              {!rightSidebarOpen && (selectedNode || selectedEdge) && (
-                <button
-                  type="button"
-                  onClick={() => setRightSidebarOpen(true)}
-                  title="Mostrar Inspector"
-                  className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800"
-                >
-                  <PanelRightOpen className="h-3.5 w-3.5 text-neutral-500" />
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={handleToggleFullscreen}
-                title="Salir de Pantalla Completa (Esc)"
-                className="inline-flex items-center gap-1.5 rounded bg-blue-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-blue-700"
-              >
-                <Minimize2 className="h-3.5 w-3.5" />
-                Salir
-              </button>
-            </div>
-          )}
-
-          {!isFullscreen && !IS_EMBED && (
-            <button
-              type="button"
-              onClick={handleToggleFullscreen}
-              title="Ver en Pantalla Completa"
-              className="schemal-hud absolute z-10 hidden sm:inline-flex items-center gap-1.5 rounded border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 px-2.5 py-1.5 text-[11px] font-medium text-neutral-600 dark:text-neutral-300 hover:border-blue-600 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
-              style={{ right: 16, bottom: 174 }}
-            >
-              <Maximize2 className="h-3.5 w-3.5" />
-              Pantalla completa
-            </button>
-          )}
-
-          {interactionMode === 'connect' && !isFullscreen && (
-            <div className="schemal-hud absolute left-1/2 top-3 z-20 -translate-x-1/2 flex items-center gap-2.5 rounded border border-blue-600 bg-white dark:bg-neutral-950 px-3 py-1.5 text-xs text-neutral-800 dark:text-neutral-100">
-              <span>
-                {connectSourceId
-                  ? 'Ahora haz clic en el nodo destino para unirlos'
-                  : 'Modo Conectar: haz clic en el nodo origen'}
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  setInteractionMode('move');
-                  setConnectSourceId(null);
-                }}
-                className="rounded border border-neutral-200 dark:border-neutral-800 px-2 py-0.5 text-[11px] font-medium text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800"
-              >
-                Listo
-              </button>
-            </div>
-          )}
-
-          {interactionMode === 'pan' && !isFullscreen && !IS_EMBED && (
-            <div className="schemal-hud absolute left-1/2 top-3 z-20 -translate-x-1/2 flex items-center gap-2.5 rounded border border-blue-600 bg-white dark:bg-neutral-950 px-3 py-1.5 text-xs text-neutral-800 dark:text-neutral-100">
-              <Lock className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
-              <span>Pantalla bloqueada: arrastra libremente sin mover elementos</span>
-              <button
-                type="button"
-                onClick={() => setInteractionMode('move')}
-                className="inline-flex items-center gap-1 rounded border border-neutral-200 dark:border-neutral-800 px-2 py-0.5 text-[11px] font-medium text-neutral-600 dark:text-neutral-300 hover:border-blue-600 hover:text-blue-600 dark:hover:text-blue-400"
-              >
-                <LockOpen className="h-3 w-3" />
-                Desbloquear
+                Cerrar
               </button>
             </div>
           )}
@@ -1976,43 +1154,51 @@ function SchemalWorkspace() {
         )}
       </div>
 
-      <ProjectsModal
-        open={projectsModalOpen}
-        onClose={() => setProjectsModalOpen(false)}
-        projects={projectsForModal}
-        activeProjectId={activeProjectMeta?.id ?? ''}
-        onSelectProject={handleSelectProject}
-        onCreateBlank={handleCreateBlank}
-        onDuplicateProject={handleDuplicateProject}
-        onDeleteProject={handleDeleteProject}
-        onImportProject={handleImportProject}
-        onImportBackup={handleImportBackup}
-      />
+      <LazyModal open={projectsModalOpen}>
+        <ProjectsModal
+          open={projectsModalOpen}
+          onClose={() => setProjectsModalOpen(false)}
+          projects={projectsForModal}
+          activeProjectId={activeProjectMeta?.id ?? ''}
+          onSelectProject={handleSelectProject}
+          onCreateBlank={handleCreateBlank}
+          onDuplicateProject={handleDuplicateProject}
+          onDeleteProject={handleDeleteProject}
+          onImportProject={handleImportProject}
+          onImportBackup={handleImportBackup}
+        />
+      </LazyModal>
 
-      <ExportModal
-        open={exportModalOpen}
-        onClose={() => setExportModalOpen(false)}
-        project={currentProject}
-        theme={theme}
-        getWrapperElement={() => canvasWrapperRef.current}
-        getViewportElement={() =>
-          canvasWrapperRef.current?.querySelector<HTMLElement>('.react-flow__viewport') ?? null
-        }
-        getDiagramBounds={getDiagramBounds}
-      />
+      <LazyModal open={exportModalOpen}>
+        <ExportModal
+          open={exportModalOpen}
+          onClose={() => setExportModalOpen(false)}
+          project={currentProject}
+          theme={theme}
+          getWrapperElement={() => canvasWrapperRef.current}
+          getViewportElement={() =>
+            canvasWrapperRef.current?.querySelector<HTMLElement>('.react-flow__viewport') ?? null
+          }
+          getDiagramBounds={getDiagramBounds}
+        />
+      </LazyModal>
 
-      <ShareBlueprintModal
-        open={shareModalOpen}
-        onClose={() => setShareModalOpen(false)}
-        project={currentProject}
-        onBuildProject={handleImportProject}
-      />
+      <LazyModal open={shareModalOpen}>
+        <ShareBlueprintModal
+          open={shareModalOpen}
+          onClose={() => setShareModalOpen(false)}
+          project={currentProject}
+          onBuildProject={handleImportProject}
+        />
+      </LazyModal>
 
-      <CustomNodeModal
-        open={customNodeModalOpen}
-        onClose={() => setCustomNodeModalOpen(false)}
-        onCreate={handleQuickAdd}
-      />
+      <LazyModal open={customNodeModalOpen}>
+        <CustomNodeModal
+          open={customNodeModalOpen}
+          onClose={() => setCustomNodeModalOpen(false)}
+          onCreate={handleQuickAdd}
+        />
+      </LazyModal>
     </div>
   );
 }

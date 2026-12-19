@@ -15,14 +15,12 @@ import {
 } from 'lucide-react';
 import type { ArchProject } from '../../types/architecture';
 import {
-  copyText,
   exportAnimatedGif,
   exportStaticDiagram,
   generateMermaidCode,
-  slugifyFilename,
-  triggerDownload,
   type ExportCaptureMode,
 } from '../../utils/exportDiagram';
+import { copyText, slugifyFilename, triggerDownload } from '../../utils/download';
 import { serializeProjectJson } from '../../utils/persistence';
 
 interface ExportModalProps {
@@ -50,7 +48,7 @@ export function ExportModal({
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [showMermaid, setShowMermaid] = useState(false);
   const [copiedMermaid, setCopiedMermaid] = useState(false);
-  const [fitBackground, setFitBackground] = useState<'theme' | 'dark' | 'light'>('theme');
+  const [exportTheme, setExportTheme] = useState<'theme' | 'dark' | 'light'>('theme');
   const [captureMode, setCaptureMode] = useState<ExportCaptureMode>('full');
 
   const mermaidCode = useMemo(
@@ -75,14 +73,8 @@ export function ExportModal({
 
   const slug = slugifyFilename(project.name, 'schemal-diagram');
 
-  const bgColor =
-    fitBackground === 'dark'
-      ? '#0a0a0a'
-      : fitBackground === 'light'
-      ? '#fafafa'
-      : theme === 'dark'
-      ? '#0a0a0a'
-      : '#fafafa';
+  const captureTheme = exportTheme === 'theme' ? theme : exportTheme;
+  const bgColor = captureTheme === 'dark' ? '#0a0a0a' : '#fafafa';
 
   const validateReady = () => {
     if (project.nodes.length === 0) {
@@ -124,6 +116,7 @@ export function ExportModal({
         captureMode,
         format,
         backgroundColor: bgColor,
+        theme: captureTheme,
         filename,
       });
       showSavedFeedback(`Descargado: ${filename}`);
@@ -150,6 +143,7 @@ export function ExportModal({
         nodes: project.nodes,
         edges: project.edges,
         backgroundColor: bgColor,
+        theme: captureTheme,
         filename,
         onProgress: setGifProgress,
       });
@@ -196,6 +190,15 @@ export function ExportModal({
     }
   };
 
+  const formats = [
+    { id: 'png', label: 'PNG', hint: 'Imagen en alta resolución', icon: Image, run: () => handleStaticExport('png') },
+    { id: 'jpeg', label: 'JPG', hint: 'Imagen más ligera', icon: Image, run: () => handleStaticExport('jpeg') },
+    { id: 'svg', label: 'SVG', hint: 'Se puede ampliar sin perder calidad', icon: Code2, run: () => handleStaticExport('svg') },
+    { id: 'gif', label: 'GIF', hint: 'Con los flujos en movimiento', icon: Film, run: handleGifExport },
+    { id: 'json', label: 'JSON', hint: 'Para volver a editarlo en Schemal', icon: FileJson, run: handleJsonExport },
+    { id: 'mermaid', label: 'Mermaid', hint: 'Código para Markdown o GitHub', icon: Code2, run: () => setShowMermaid((v) => !v) },
+  ];
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-950/50 p-4"
@@ -207,10 +210,10 @@ export function ExportModal({
         <div className="flex shrink-0 items-center justify-between border-b border-neutral-200 dark:border-neutral-800 px-5 py-4">
           <div>
             <h3 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
-              Exportar Diagrama
+              Exportar
             </h3>
             <p className="text-xs text-neutral-500 dark:text-neutral-400">
-              Imágenes estáticas, GIF animado con flujos, JSON editable o Mermaid.
+              Elige un formato para descargar el diagrama.
             </p>
           </div>
           <button
@@ -259,7 +262,7 @@ export function ExportModal({
 
             <div className="flex items-center justify-between">
               <span className="text-xs font-medium text-neutral-700 dark:text-neutral-300">
-                Fondo de exportación
+                Tema
               </span>
               <div className="flex items-center gap-1 rounded border border-neutral-200 dark:border-neutral-800 p-0.5">
                 {(
@@ -272,9 +275,9 @@ export function ExportModal({
                   <button
                     key={opt.id}
                     type="button"
-                    onClick={() => setFitBackground(opt.id)}
+                    onClick={() => setExportTheme(opt.id)}
                     className={`rounded-sm px-2.5 py-1 text-[11px] font-medium ${
-                      fitBackground === opt.id
+                      exportTheme === opt.id
                         ? 'bg-blue-600 text-white'
                         : 'text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800'
                     }`}
@@ -288,96 +291,36 @@ export function ExportModal({
 
           {/* Export Grid */}
           <div className="p-5 space-y-3.5">
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-              <button
-                type="button"
-                disabled={busyFormat !== null}
-                onClick={() => handleStaticExport('png')}
-                className="flex flex-col items-start gap-1.5 rounded border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900/50 p-3.5 text-left hover:border-blue-600 transition-colors disabled:opacity-50"
-              >
-                <div className="flex w-full items-center justify-between">
-                  <Image className="h-4 w-4 text-neutral-600 dark:text-neutral-300" />
-                  {busyFormat === 'png' && <Loader2 className="h-3.5 w-3.5 animate-spin text-blue-600" />}
-                </div>
-                <div className="text-xs font-semibold text-neutral-900 dark:text-neutral-100">PNG Alta Res</div>
-                <div className="text-[11px] text-neutral-500 dark:text-neutral-400">Sin recortes</div>
-              </button>
-
-              <button
-                type="button"
-                disabled={busyFormat !== null}
-                onClick={() => handleStaticExport('jpeg')}
-                className="flex flex-col items-start gap-1.5 rounded border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900/50 p-3.5 text-left hover:border-blue-600 transition-colors disabled:opacity-50"
-              >
-                <div className="flex w-full items-center justify-between">
-                  <Image className="h-4 w-4 text-neutral-600 dark:text-neutral-300" />
-                  {busyFormat === 'jpeg' && <Loader2 className="h-3.5 w-3.5 animate-spin text-blue-600" />}
-                </div>
-                <div className="text-xs font-semibold text-neutral-900 dark:text-neutral-100">JPG</div>
-                <div className="text-[11px] text-neutral-500 dark:text-neutral-400">Compacto para docs</div>
-              </button>
-
-              <button
-                type="button"
-                disabled={busyFormat !== null}
-                onClick={() => handleStaticExport('svg')}
-                className="flex flex-col items-start gap-1.5 rounded border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900/50 p-3.5 text-left hover:border-blue-600 transition-colors disabled:opacity-50"
-              >
-                <div className="flex w-full items-center justify-between">
-                  <Code2 className="h-4 w-4 text-neutral-600 dark:text-neutral-300" />
-                  {busyFormat === 'svg' && <Loader2 className="h-3.5 w-3.5 animate-spin text-blue-600" />}
-                </div>
-                <div className="text-xs font-semibold text-neutral-900 dark:text-neutral-100">SVG Vectorial</div>
-                <div className="text-[11px] text-neutral-500 dark:text-neutral-400">Escalable sin pérdida</div>
-              </button>
-
-              <button
-                type="button"
-                disabled={busyFormat !== null}
-                onClick={handleGifExport}
-                className="flex flex-col items-start gap-1.5 rounded border border-blue-600 bg-blue-600/5 p-3.5 text-left hover:bg-blue-600/10 transition-colors disabled:opacity-60"
-              >
-                <div className="flex w-full items-center justify-between">
-                  <Film className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-                  {busyFormat === 'gif' && <Loader2 className="h-3.5 w-3.5 animate-spin text-blue-600" />}
-                </div>
-                <div className="text-xs font-semibold text-neutral-900 dark:text-neutral-100">GIF Animado</div>
-                <div className="text-[11px] text-blue-600 dark:text-blue-400">
-                  Con flujos y partículas
-                </div>
-              </button>
-
-              <button
-                type="button"
-                disabled={busyFormat !== null}
-                onClick={handleJsonExport}
-                className="flex flex-col items-start gap-1.5 rounded border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900/50 p-3.5 text-left hover:border-blue-600 transition-colors"
-              >
-                <FileJson className="h-4 w-4 text-neutral-600 dark:text-neutral-300" />
-                <div className="text-xs font-semibold text-neutral-900 dark:text-neutral-100">Archivo JSON</div>
-                <div className="text-[11px] text-neutral-500 dark:text-neutral-400">Respaldo editable</div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setShowMermaid((v) => !v)}
-                className={`flex flex-col items-start gap-1.5 rounded border p-3.5 text-left transition-colors ${
-                  showMermaid
-                    ? 'border-blue-600 bg-blue-600/5'
-                    : 'border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900/50 hover:border-blue-600'
-                }`}
-              >
-                <Code2 className="h-4 w-4 text-neutral-600 dark:text-neutral-300" />
-                <div className="text-xs font-semibold text-neutral-900 dark:text-neutral-100">Mermaid</div>
-                <div className="text-[11px] text-neutral-500 dark:text-neutral-400">Markdown / GitHub</div>
-              </button>
+            <div className="divide-y divide-neutral-200 dark:divide-neutral-800 rounded border border-neutral-200 dark:border-neutral-800">
+              {formats.map((fmt) => {
+                const Icon = fmt.icon;
+                return (
+                  <button
+                    key={fmt.id}
+                    type="button"
+                    disabled={busyFormat !== null}
+                    onClick={fmt.run}
+                    aria-expanded={fmt.id === 'mermaid' ? showMermaid : undefined}
+                    className="flex w-full items-center gap-3 px-3 py-2.5 text-left text-xs hover:bg-neutral-50 dark:hover:bg-neutral-900 transition-colors disabled:opacity-50"
+                  >
+                    <Icon className="h-4 w-4 shrink-0 text-neutral-500 dark:text-neutral-400" />
+                    <span className="w-16 shrink-0 font-medium text-neutral-900 dark:text-neutral-100">
+                      {fmt.label}
+                    </span>
+                    <span className="min-w-0 flex-1 text-neutral-500 dark:text-neutral-400">{fmt.hint}</span>
+                    {busyFormat === fmt.id && (
+                      <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-blue-600" />
+                    )}
+                  </button>
+                );
+              })}
             </div>
 
             {busyFormat === 'gif' && (
               <div className="rounded border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 p-3 space-y-1.5">
                 <div className="flex items-center justify-between text-xs font-medium text-neutral-700 dark:text-neutral-200">
-                  <span>Renderizando cuadros de animación GIF...</span>
-                  <span className="font-mono">{gifProgress}%</span>
+                  <span>Generando GIF</span>
+                  <span className="tabular-nums">{gifProgress}%</span>
                 </div>
                 <div className="h-1.5 w-full overflow-hidden rounded-full bg-neutral-200 dark:bg-neutral-800">
                   <div
@@ -391,7 +334,7 @@ export function ExportModal({
             {showMermaid && (
               <div className="rounded border border-neutral-200 dark:border-neutral-800 bg-neutral-950 p-3 space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-mono text-neutral-400">flowchart LR</span>
+                  <span className="text-[11px] text-neutral-400">Código Mermaid</span>
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
@@ -432,7 +375,7 @@ export function ExportModal({
                 className="flex items-center gap-1.5 rounded border border-emerald-500/40 bg-emerald-50 dark:bg-emerald-950/30 px-3 py-2 text-xs text-emerald-700 dark:text-emerald-300"
               >
                 <Check className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate font-mono text-[11px]">{successMsg}</span>
+                <span className="truncate text-[11px]">{successMsg}</span>
               </div>
             )}
 

@@ -6,10 +6,10 @@ export interface ArchitectureTemplate {
     | 'Básica'
     | 'Intermedia'
     | 'Compleja'
-    | 'Legacy / Híbrida'
-    | 'Flujo TI'
-    | 'Flujo IA'
-    | 'Diagrama Flujo';
+    | 'Híbrida'
+    | 'Procesos'
+    | 'IA'
+    | 'Flujo';
   name: string;
   description: string;
   nodes: AppNode[];
@@ -20,15 +20,15 @@ export const ARCHITECTURE_TEMPLATES: ArchitectureTemplate[] = [
   {
     id: 'basic-fullstack',
     level: 'Básica',
-    name: 'Fullstack Clásico (SPA + API + DB)',
-    description: 'Cliente Web conectado a un frontend React, API REST en Node.js y PostgreSQL con flujo bilateral.',
+    name: 'Aplicación web clásica',
+    description: 'Un frontend en React, una API en Node.js y PostgreSQL.',
     nodes: [
       {
         id: 'b-client',
         type: 'techNode',
         position: { x: 60, y: 170 },
         data: {
-          label: 'Browser Cliente',
+          label: 'Navegador',
           subtitle: 'HTTPS / Usuario',
           techName: 'Cliente Web',
           category: 'clients',
@@ -78,7 +78,7 @@ export const ARCHITECTURE_TEMPLATES: ArchitectureTemplate[] = [
         position: { x: 960, y: 170 },
         data: {
           label: 'PostgreSQL',
-          subtitle: 'Base de Datos Principal',
+          subtitle: 'Base de datos principal',
           techName: 'PostgreSQL',
           category: 'database',
           iconKind: 'brand',
@@ -132,8 +132,8 @@ export const ARCHITECTURE_TEMPLATES: ArchitectureTemplate[] = [
           label: 'SQL / Pool',
           direction: 'bidirectional',
           speed: 'fast',
-          color: '#6366f1',
-          returnColor: '#22d3ee',
+          color: '#0284c7',
+          returnColor: '#525252',
           pathType: 'smoothstep',
         },
       },
@@ -142,15 +142,15 @@ export const ARCHITECTURE_TEMPLATES: ArchitectureTemplate[] = [
   {
     id: 'intermediate-saas',
     level: 'Intermedia',
-    name: 'SaaS Moderno (Next.js + Gateway + Redis + S3)',
-    description: 'Arquitectura intermedia con CDN, autenticación, caché Redis, PostgreSQL y Object Storage.',
+    name: 'SaaS con Next.js',
+    description: 'CDN, autenticación, caché en Redis y archivos en S3.',
     nodes: [
       {
         id: 'i-browser',
         type: 'techNode',
         position: { x: 40, y: 160 },
         data: {
-          label: 'Web & Mobile',
+          label: 'Web y móvil',
           subtitle: 'Clientes Públicos',
           techName: 'Cliente Web',
           category: 'clients',
@@ -198,7 +198,7 @@ export const ARCHITECTURE_TEMPLATES: ArchitectureTemplate[] = [
         position: { x: 550, y: 260 },
         data: {
           label: 'Auth0 OIDC',
-          subtitle: 'SSO & JWT',
+          subtitle: 'Inicio de sesión único',
           techName: 'Auth0',
           category: 'security',
           iconKind: 'brand',
@@ -229,7 +229,7 @@ export const ARCHITECTURE_TEMPLATES: ArchitectureTemplate[] = [
         position: { x: 1130, y: 40 },
         data: {
           label: 'Redis Cache',
-          subtitle: 'Sesiones & Rate Limit',
+          subtitle: 'Sesiones y límites',
           techName: 'Redis',
           category: 'cache_queue',
           iconKind: 'brand',
@@ -261,7 +261,7 @@ export const ARCHITECTURE_TEMPLATES: ArchitectureTemplate[] = [
         position: { x: 1130, y: 290 },
         data: {
           label: 'AWS S3 Storage',
-          subtitle: 'Media & Backups',
+          subtitle: 'Media y Backups',
           techName: 'Object Storage',
           category: 'cloud',
           iconKind: 'generic',
@@ -333,7 +333,7 @@ export const ARCHITECTURE_TEMPLATES: ArchitectureTemplate[] = [
         target: 'i-pg',
         targetHandle: 'left',
         type: 'animatedFlow',
-        data: { label: 'Prisma SQL', direction: 'bidirectional', speed: 'normal', color: '#6366f1', returnColor: '#22d3ee', pathType: 'smoothstep' },
+        data: { label: 'Prisma SQL', direction: 'bidirectional', speed: 'normal', color: '#0284c7', returnColor: '#525252', pathType: 'smoothstep' },
       },
       {
         id: 'ei-8',
@@ -349,8 +349,8 @@ export const ARCHITECTURE_TEMPLATES: ArchitectureTemplate[] = [
   {
     id: 'complex-microservices-ai',
     level: 'Compleja',
-    name: 'Cloud Microservicios + Kafka + IA + Observabilidad',
-    description: 'Arquitectura empresarial con zonas VPC/K8s/Data, mensajería Kafka, réplicas, Vector DB y Prometheus/Grafana.',
+    name: 'Microservicios en Kubernetes',
+    description: 'Servicios en zonas separadas, eventos con Kafka y métricas con Prometheus.',
     nodes: [
       {
         id: 'c-edge-group',
@@ -358,7 +358,7 @@ export const ARCHITECTURE_TEMPLATES: ArchitectureTemplate[] = [
         position: { x: 20, y: 120 },
         style: { width: 280, height: 320 },
         data: {
-          label: 'Edge & Seguridad',
+          label: 'Borde y seguridad',
           subtitle: 'DMZ Pública',
           color: '#06b6d4',
           category: 'containers',
@@ -382,9 +382,9 @@ export const ARCHITECTURE_TEMPLATES: ArchitectureTemplate[] = [
         position: { x: 920, y: 40 },
         style: { width: 320, height: 470 },
         data: {
-          label: 'Data & AI Layer',
+          label: 'Datos e IA',
           subtitle: 'Subred Privada',
-          color: '#6366f1',
+          color: '#0284c7',
           category: 'containers',
         },
       },
@@ -461,7 +461,7 @@ export const ARCHITECTURE_TEMPLATES: ArchitectureTemplate[] = [
         parentId: 'c-k8s-group',
         position: { x: 280, y: 185 },
         data: {
-          label: 'Orders & Core API',
+          label: 'API de pedidos',
           subtitle: 'NestJS Microservice',
           techName: 'NestJS',
           category: 'backend',
@@ -545,7 +545,7 @@ export const ARCHITECTURE_TEMPLATES: ArchitectureTemplate[] = [
         position: { x: 480, y: 550 },
         data: {
           label: 'Prometheus + Grafana',
-          subtitle: 'Métricas, Logs & Alertas',
+          subtitle: 'Métricas y alertas',
           techName: 'Grafana',
           category: 'devops',
           iconKind: 'brand',
@@ -618,7 +618,7 @@ export const ARCHITECTURE_TEMPLATES: ArchitectureTemplate[] = [
         target: 'c-pg',
         targetHandle: 'left',
         type: 'animatedFlow',
-        data: { label: 'SQL R/W', direction: 'bidirectional', speed: 'normal', color: '#6366f1', returnColor: '#22d3ee', pathType: 'smoothstep' },
+        data: { label: 'SQL R/W', direction: 'bidirectional', speed: 'normal', color: '#0284c7', returnColor: '#525252', pathType: 'smoothstep' },
       },
       {
         id: 'ec-8',
@@ -642,9 +642,9 @@ export const ARCHITECTURE_TEMPLATES: ArchitectureTemplate[] = [
   },
   {
     id: 'hybrid-legacy-dotnet',
-    level: 'Legacy / Híbrida',
-    name: 'Híbrida Empresarial (.NET + Oracle + SOAP + Redis)',
-    description: 'Integración de portal web React y API .NET 8 con servicios legacy WCF/SOAP, Oracle DB, SQL Server y Mainframe.',
+    level: 'Híbrida',
+    name: 'Empresa con sistemas heredados',
+    description: 'Portal en React y API .NET conectados a SOAP, Oracle y un mainframe.',
     nodes: [
       {
         id: 'l-iis',
@@ -728,7 +728,7 @@ export const ARCHITECTURE_TEMPLATES: ArchitectureTemplate[] = [
         position: { x: 30, y: 55 },
         data: {
           label: 'Redis Cache',
-          subtitle: 'Sesiones & Tokens',
+          subtitle: 'Sesiones y tokens',
           techName: 'Redis',
           category: 'cache_queue',
           iconKind: 'brand',
@@ -858,7 +858,7 @@ export const ARCHITECTURE_TEMPLATES: ArchitectureTemplate[] = [
         target: 'l-mssql',
         targetHandle: 'left',
         type: 'animatedFlow',
-        data: { label: 'EF Core / T-SQL', direction: 'bidirectional', speed: 'normal', color: '#CC2927', returnColor: '#22d3ee', pathType: 'smoothstep' },
+        data: { label: 'EF Core / T-SQL', direction: 'bidirectional', speed: 'normal', color: '#CC2927', returnColor: '#525252', pathType: 'smoothstep' },
       },
       {
         id: 'el-7',
@@ -891,9 +891,9 @@ export const ARCHITECTURE_TEMPLATES: ArchitectureTemplate[] = [
   },
   {
     id: 'it-workers-pipeline',
-    level: 'Flujo TI',
-    name: 'Pipeline TI & Workers (Cron + Cola + ETL + Temporal)',
-    description: 'Orquestación de procesos TI con disparadores Cron/Webhook, cola Redis/BullMQ, pool de Workers, ETL y notificaciones.',
+    level: 'Procesos',
+    name: 'Procesos en segundo plano',
+    description: 'Tareas programadas que pasan por una cola, un grupo de workers y un ETL.',
     nodes: [
       {
         id: 'w-cron',
@@ -936,7 +936,7 @@ export const ARCHITECTURE_TEMPLATES: ArchitectureTemplate[] = [
           category: 'workflows',
           iconKind: 'brand',
           iconKey: 'siTemporal',
-          color: '#6366f1',
+          color: '#0284c7',
           health: 'healthy',
           port: '7233',
         },
@@ -963,7 +963,7 @@ export const ARCHITECTURE_TEMPLATES: ArchitectureTemplate[] = [
         position: { x: 840, y: 30 },
         style: { width: 320, height: 340 },
         data: {
-          label: 'Pool de Workers & ETL',
+          label: 'Pool de Workers y ETL',
           subtitle: 'Auto-Scaling',
           color: '#06b6d4',
           category: 'containers',
@@ -992,7 +992,7 @@ export const ARCHITECTURE_TEMPLATES: ArchitectureTemplate[] = [
         position: { x: 45, y: 195 },
         data: {
           label: 'ETL / Transform',
-          subtitle: 'Validación & Agregación',
+          subtitle: 'Validación y agregación',
           techName: 'ETL / Transform',
           category: 'workflows',
           iconKind: 'generic',
@@ -1059,7 +1059,7 @@ export const ARCHITECTURE_TEMPLATES: ArchitectureTemplate[] = [
         target: 'w-redis',
         targetHandle: 'left',
         type: 'animatedFlow',
-        data: { label: 'Enqueue Jobs', direction: 'bidirectional', speed: 'fast', color: '#6366f1', returnColor: '#FF4438', pathType: 'smoothstep' },
+        data: { label: 'Enqueue Jobs', direction: 'bidirectional', speed: 'fast', color: '#0284c7', returnColor: '#FF4438', pathType: 'smoothstep' },
       },
       {
         id: 'ew-4',
@@ -1068,7 +1068,7 @@ export const ARCHITECTURE_TEMPLATES: ArchitectureTemplate[] = [
         target: 'w-worker',
         targetHandle: 'left',
         type: 'animatedFlow',
-        data: { label: 'Queue Ack', direction: 'bidirectional', speed: 'fast', color: '#FF4438', returnColor: '#22d3ee', pathType: 'smoothstep' },
+        data: { label: 'Queue Ack', direction: 'bidirectional', speed: 'fast', color: '#FF4438', returnColor: '#525252', pathType: 'smoothstep' },
       },
       {
         id: 'ew-5',
@@ -1101,9 +1101,9 @@ export const ARCHITECTURE_TEMPLATES: ArchitectureTemplate[] = [
   },
   {
     id: 'ai-agentic-rag-workflow',
-    level: 'Flujo IA',
-    name: 'Flujo Agente IA & RAG (Ingesta + LangGraph + MCP + Guardrails)',
-    description: 'Pipeline completo de IA generativa con ingesta de documentos, Vector DB, orquestador de agentes, Tool Calling y Guardrails.',
+    level: 'IA',
+    name: 'Agente de IA con documentos propios',
+    description: 'Ingesta de documentos, base vectorial y un agente que usa herramientas.',
     nodes: [
       {
         id: 'ai-user',
@@ -1111,7 +1111,7 @@ export const ARCHITECTURE_TEMPLATES: ArchitectureTemplate[] = [
         position: { x: 30, y: 185 },
         data: {
           label: 'Chat / App Cliente',
-          subtitle: 'Prompt & Streaming SSE',
+          subtitle: 'Conversación',
           techName: 'Cliente Web',
           category: 'clients',
           iconKind: 'generic',
@@ -1156,7 +1156,7 @@ export const ARCHITECTURE_TEMPLATES: ArchitectureTemplate[] = [
         position: { x: 830, y: 50 },
         data: {
           label: 'Gemini / Claude / GPT',
-          subtitle: 'Razonamiento & Tool Use',
+          subtitle: 'Razonamiento',
           techName: 'Google Gemini',
           category: 'ai',
           iconKind: 'brand',
@@ -1200,7 +1200,7 @@ export const ARCHITECTURE_TEMPLATES: ArchitectureTemplate[] = [
         type: 'techNode',
         position: { x: 1120, y: 185 },
         data: {
-          label: 'Ingesta & Embeddings',
+          label: 'Ingesta y embeddings',
           subtitle: 'PDF / S3 / Chunking',
           techName: 'Ingesta / Embeddings',
           category: 'ai',
@@ -1246,7 +1246,7 @@ export const ARCHITECTURE_TEMPLATES: ArchitectureTemplate[] = [
         target: 'ai-vector',
         targetHandle: 'left',
         type: 'animatedFlow',
-        data: { label: 'RAG Top-K', direction: 'bidirectional', speed: 'fast', color: '#14b8a6', returnColor: '#22d3ee', pathType: 'smoothstep' },
+        data: { label: 'RAG Top-K', direction: 'bidirectional', speed: 'fast', color: '#14b8a6', returnColor: '#525252', pathType: 'smoothstep' },
       },
       {
         id: 'eai-5',
@@ -1270,9 +1270,9 @@ export const ARCHITECTURE_TEMPLATES: ArchitectureTemplate[] = [
   },
   {
     id: 'dgx-spark-qwen-coding',
-    level: 'Flujo IA',
-    name: 'DGX Spark + Qwen + Agentes de Código (VS Code / OpenCode / Claude / Codex)',
-    description: 'Flujo de desarrollo asistido por IA con IDEs y agentes CLI conectados vía MCP y API OpenAI-compatible hacia un servidor NVIDIA DGX Spark ejecutando Qwen.',
+    level: 'IA',
+    name: 'Agentes de código con un modelo local',
+    description: 'Editores y agentes conectados a Qwen en un servidor DGX Spark.',
     nodes: [
       {
         id: 'dev-vscode',
@@ -1372,7 +1372,7 @@ export const ARCHITECTURE_TEMPLATES: ArchitectureTemplate[] = [
         style: { width: 520, height: 390 },
         data: {
           label: 'Servidor IA On-Premise (DGX Spark)',
-          subtitle: 'Grace Blackwell · 128GB Unified',
+          subtitle: 'Grace Blackwell, 128 GB',
           color: '#76B900',
           category: 'containers',
         },
@@ -1521,9 +1521,9 @@ export const ARCHITECTURE_TEMPLATES: ArchitectureTemplate[] = [
   },
   {
     id: 'hybrid-ai-coding-router',
-    level: 'Flujo IA',
-    name: 'Workflow Híbrido Agentes (IDEs + Cloud LLMs + DGX On-Premise)',
-    description: 'Enrutamiento inteligente entre modelos en la nube (Claude / Codex / Gemini) y modelos locales en DGX Spark (Qwen / Llama) con Guardrails.',
+    level: 'IA',
+    name: 'Agentes de código con modelos mixtos',
+    description: 'Un enrutador reparte las peticiones entre la nube y un servidor propio.',
     nodes: [
       {
         id: 'hc-vs',
@@ -1560,7 +1560,7 @@ export const ARCHITECTURE_TEMPLATES: ArchitectureTemplate[] = [
         type: 'techNode',
         position: { x: 320, y: 165 },
         data: {
-          label: 'Policy & AI Router',
+          label: 'Enrutador de modelos',
           subtitle: 'PII Guardrails / Costes',
           techName: 'Router / Decisión',
           category: 'workflows',
@@ -1607,7 +1607,7 @@ export const ARCHITECTURE_TEMPLATES: ArchitectureTemplate[] = [
         position: { x: 940, y: 165 },
         data: {
           label: 'GitHub Actions / CI',
-          subtitle: 'Tests & PR Review',
+          subtitle: 'Pruebas y revisión',
           techName: 'CI/CD Pipeline',
           category: 'devops',
           iconKind: 'brand',
@@ -1676,16 +1676,16 @@ export const ARCHITECTURE_TEMPLATES: ArchitectureTemplate[] = [
   },
   {
     id: 'flowchart-checkout-process',
-    level: 'Diagrama Flujo',
-    name: 'Diagrama de Flujo: Validación y Pago',
-    description: 'Ejemplo clásico de diagrama de flujo (Inicio, Entrada/Salida, Decisión, Subproceso, Retry y Fin) conectado a servicios.',
+    level: 'Flujo',
+    name: 'Validación y pago',
+    description: 'Diagrama de flujo de una compra, con decisión, espera y reintento.',
     nodes: [
       {
         id: 'fc-start',
         type: 'flowchartNode',
         position: { x: 40, y: 170 },
         data: {
-          label: 'Inicio Solicitud',
+          label: 'Inicio',
           subtitle: 'Checkout',
           techName: 'Inicio / Fin',
           shape: 'start-end',
@@ -1698,7 +1698,7 @@ export const ARCHITECTURE_TEMPLATES: ArchitectureTemplate[] = [
         type: 'flowchartNode',
         position: { x: 260, y: 164 },
         data: {
-          label: 'Leer Datos Pedido',
+          label: 'Leer pedido',
           subtitle: 'Payload HTTP',
           techName: 'Entrada / Salida',
           shape: 'io',
@@ -1711,7 +1711,7 @@ export const ARCHITECTURE_TEMPLATES: ArchitectureTemplate[] = [
         type: 'flowchartNode',
         position: { x: 500, y: 149 },
         data: {
-          label: '¿Stock y Token válidos?',
+          label: '¿Hay stock?',
           subtitle: 'Validación',
           techName: 'Decisión (Rombo)',
           shape: 'decision',
@@ -1724,8 +1724,8 @@ export const ARCHITECTURE_TEMPLATES: ArchitectureTemplate[] = [
         type: 'flowchartNode',
         position: { x: 740, y: 65 },
         data: {
-          label: 'Cobrar en Pasarela',
-          subtitle: 'Subproceso Pago',
+          label: 'Cobrar',
+          subtitle: 'Pasarela de pago',
           techName: 'Subproceso',
           shape: 'subroutine',
           category: 'flowchart',
@@ -1737,7 +1737,7 @@ export const ARCHITECTURE_TEMPLATES: ArchitectureTemplate[] = [
         type: 'flowchartNode',
         position: { x: 740, y: 265 },
         data: {
-          label: 'Notificar Error',
+          label: 'Notificar error',
           subtitle: 'Retry / Alerta',
           techName: 'Espera / Delay',
           shape: 'delay',
@@ -1750,7 +1750,7 @@ export const ARCHITECTURE_TEMPLATES: ArchitectureTemplate[] = [
         type: 'flowchartNode',
         position: { x: 990, y: 65 },
         data: {
-          label: 'Generar Recibo',
+          label: 'Generar recibo',
           subtitle: 'PDF / Auditoría',
           techName: 'Documento / Reporte',
           shape: 'document',
@@ -1763,7 +1763,7 @@ export const ARCHITECTURE_TEMPLATES: ArchitectureTemplate[] = [
         type: 'flowchartNode',
         position: { x: 1230, y: 170 },
         data: {
-          label: 'Fin Flujo',
+          label: 'Fin',
           subtitle: 'Completado',
           techName: 'Inicio / Fin',
           shape: 'start-end',
@@ -1858,7 +1858,7 @@ export function createBlankProject(name = 'Nueva Arquitectura'): ArchProject {
   return {
     id: `proj_${now}_${Math.random().toString(36).slice(2, 7)}`,
     name,
-    description: 'Diagrama personalizado de arquitectura fullstack',
+    description: '',
     createdAt: now,
     updatedAt: now,
     nodes: [],

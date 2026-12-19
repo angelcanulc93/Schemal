@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { Check, Copy, Download, FileUp, FolderOpen, Plus, Trash2, X } from 'lucide-react';
 import type { ArchProject } from '../../types/architecture';
 import { parseAnyJsonToProject } from '../../utils/blueprint';
-import { triggerDownload } from '../../utils/exportDiagram';
+import { triggerDownload } from '../../utils/download';
 import {
   serializeProjectsBackupJson,
   tryParseProjectsBackupJson,
@@ -34,11 +34,13 @@ export function ProjectsModal({
   onImportBackup,
 }: ProjectsModalProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) {
       setImportError(null);
+      setConfirmDeleteId(null);
       return;
     }
     const onKey = (e: KeyboardEvent) => {
@@ -93,10 +95,10 @@ export function ProjectsModal({
         <div className="flex shrink-0 items-center justify-between border-b border-neutral-200 dark:border-neutral-800 px-5 py-4">
           <div>
             <h3 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
-              Proyectos Guardados (IndexedDB)
+              Proyectos
             </h3>
             <p className="text-xs text-neutral-500 dark:text-neutral-400">
-              Tus diagramas se guardan automáticamente en este navegador y puedes importarlos en JSON.
+              Se guardan solo en este navegador. Descarga un respaldo si vas a cambiar de equipo.
             </p>
           </div>
           <button
@@ -120,7 +122,7 @@ export function ProjectsModal({
               className="inline-flex items-center gap-1.5 rounded bg-blue-600 px-3 py-2 text-xs font-medium text-white hover:bg-blue-700"
             >
               <Plus className="h-3.5 w-3.5" />
-              Nuevo Diagrama en Blanco
+              Diagrama en blanco
             </button>
 
             <button
@@ -129,7 +131,7 @@ export function ProjectsModal({
               className="inline-flex items-center gap-1.5 rounded border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 px-3 py-2 text-xs font-medium text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800"
             >
               <FileUp className="h-3.5 w-3.5 text-neutral-500" />
-              Importar .json (Respaldo / Blueprint)
+              Importar JSON
             </button>
             <button
               type="button"
@@ -189,8 +191,8 @@ export function ProjectsModal({
                           <Check className="h-3.5 w-3.5 shrink-0 text-blue-600 dark:text-blue-400" />
                         )}
                       </div>
-                      <div className="mt-0.5 text-[11px] font-mono text-neutral-500 dark:text-neutral-400">
-                        {proj.nodes.length} nodos · {proj.edges.length} flujos ·{' '}
+                      <div className="mt-0.5 text-[11px] text-neutral-500 dark:text-neutral-400">
+                        {proj.nodes.length} nodos y {proj.edges.length} conexiones, guardado el{' '}
                         {new Date(proj.updatedAt).toLocaleString('es-MX', {
                           dateStyle: 'short',
                           timeStyle: 'short',
@@ -199,6 +201,31 @@ export function ProjectsModal({
                     </div>
                   </button>
 
+                  {confirmDeleteId === proj.id ? (
+                    <div role="alertdialog" aria-label="Confirmar eliminación" className="flex items-center gap-1.5 shrink-0">
+                      <span className="text-[11px] text-neutral-600 dark:text-neutral-300">
+                        ¿Eliminar? No se puede deshacer
+                      </span>
+                      <button
+                        type="button"
+                        autoFocus
+                        onClick={() => setConfirmDeleteId(null)}
+                        className="rounded border border-neutral-200 dark:border-neutral-800 px-2 py-1 text-[11px] font-medium text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                      >
+                        Cancelar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setConfirmDeleteId(null);
+                          void onDeleteProject(proj.id);
+                        }}
+                        className="rounded bg-rose-600 px-2 py-1 text-[11px] font-medium text-white hover:bg-rose-700"
+                      >
+                        Eliminar
+                      </button>
+                    </div>
+                  ) : (
                   <div className="flex items-center gap-1 shrink-0">
                     <button
                       type="button"
@@ -217,7 +244,7 @@ export function ProjectsModal({
                         title="Eliminar proyecto"
                         aria-label="Eliminar proyecto"
                         onClick={() => {
-                          void onDeleteProject(proj.id);
+                          setConfirmDeleteId(proj.id);
                         }}
                         className="rounded p-1.5 text-neutral-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 hover:text-rose-500"
                       >
@@ -225,6 +252,7 @@ export function ProjectsModal({
                       </button>
                     )}
                   </div>
+                  )}
                 </div>
               );
             })}

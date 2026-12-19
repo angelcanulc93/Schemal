@@ -94,6 +94,11 @@
   display: none !important;
 }
 
+/* Sin transiciones al capturar: se copiarían colores a medio camino entre temas */
+.schemal-exporting * {
+  transition: none !important;
+}
+
 .schemal-exporting .react-flow__controls,
 .schemal-exporting .react-flow__minimap,
 .schemal-exporting .react-flow__panel,

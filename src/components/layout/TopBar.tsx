@@ -125,7 +125,7 @@ export function TopBar({
             Sin guardar
           </span>
         ) : (
-          <span className="hidden 2xl:inline shrink-0 text-[11px] font-mono text-neutral-400 dark:text-neutral-500">
+          <span className="hidden 2xl:inline shrink-0 text-[11px] text-neutral-400 dark:text-neutral-500">
             {saveStatus === 'saving' ? 'Guardando...' : 'Guardado'}
           </span>
         )}
@@ -174,8 +174,8 @@ export function TopBar({
                 role="menu"
                 style={{ top: templatesAnchor.top, left: templatesAnchor.left, maxHeight: `calc(100vh - ${templatesAnchor.top + 16}px)` }}
                 className="fixed z-50 w-80 overflow-y-auto rounded-md border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 p-1 shadow-sm">
-                <div className="px-2.5 py-1.5 text-[10px] font-mono uppercase tracking-wider text-neutral-400 border-b border-neutral-200 dark:border-neutral-800">
-                  Cargar arquitectura base
+                <div className="px-2.5 py-1.5 text-[11px] text-neutral-500 dark:text-neutral-400 border-b border-neutral-200 dark:border-neutral-800">
+                  Se abre como proyecto nuevo
                 </div>
                 <div className="divide-y divide-neutral-100 dark:divide-neutral-900">
                   {ARCHITECTURE_TEMPLATES.map((tpl) => (
@@ -192,7 +192,7 @@ export function TopBar({
                         <span className="text-xs font-medium text-neutral-900 dark:text-neutral-100">
                           {tpl.name}
                         </span>
-                        <span className="shrink-0 font-mono text-[10px] text-neutral-500 dark:text-neutral-400">
+                        <span className="shrink-0 text-[10px] text-neutral-500 dark:text-neutral-400">
                           {tpl.level}
                         </span>
                       </div>
@@ -214,7 +214,7 @@ export function TopBar({
           <button
             type="button"
             onClick={() => onChangeInteractionMode('move')}
-            title="Modo Mover y Seleccionar"
+            title="Mover y seleccionar"
             className={`inline-flex items-center gap-1 rounded-sm px-2 py-1 text-xs font-medium transition-colors ${
               interactionMode === 'move'
                 ? 'bg-blue-600 text-white'
@@ -227,7 +227,7 @@ export function TopBar({
           <button
             type="button"
             onClick={() => onChangeInteractionMode('connect')}
-            title="Modo Conectar (clic en nodo origen y luego en nodo destino)"
+            title="Conectar: clic en el origen y luego en el destino"
             className={`inline-flex items-center gap-1 rounded-sm px-2 py-1 text-xs font-medium transition-colors ${
               interactionMode === 'connect'
                 ? 'bg-blue-600 text-white'
@@ -240,7 +240,7 @@ export function TopBar({
           <button
             type="button"
             onClick={() => onChangeInteractionMode(interactionMode === 'pan' ? 'move' : 'pan')}
-            title="Bloquear pantalla para desplazarse libremente sin mover elementos (tecla L)"
+            title="Bloquear los nodos y mover solo la vista (tecla L)"
             className={`inline-flex items-center gap-1 rounded-sm px-2 py-1 text-xs font-medium transition-colors ${
               interactionMode === 'pan'
                 ? 'bg-blue-600 text-white'
@@ -280,20 +280,20 @@ export function TopBar({
         <button
           type="button"
           onClick={() => onAutoLayout('LR')}
-          title="Auto-ordenar Horizontal (Izquierda a Derecha)"
+          title="Ordenar de izquierda a derecha"
           className="inline-flex items-center gap-1 rounded px-2 py-1.5 text-xs font-medium text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800"
         >
           <ArrowLeftRight className="h-3.5 w-3.5" />
-          <span className="hidden xl:inline">Ordenar LR</span>
+          <span className="hidden xl:inline">Horizontal</span>
         </button>
         <button
           type="button"
           onClick={() => onAutoLayout('TB')}
-          title="Auto-ordenar Vertical (Arriba a Abajo)"
+          title="Ordenar de arriba a abajo"
           className="inline-flex items-center gap-1 rounded px-2 py-1.5 text-xs font-medium text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800"
         >
           <ArrowDownUp className="h-3.5 w-3.5" />
-          <span className="hidden xl:inline">Ordenar TB</span>
+          <span className="hidden xl:inline">Vertical</span>
         </button>
 
         <div className="mx-0.5 h-4 w-px bg-neutral-200 dark:bg-neutral-800" />
@@ -307,14 +307,14 @@ export function TopBar({
             className="inline-flex items-center gap-1 rounded-sm px-2 py-1 text-xs font-medium text-neutral-700 dark:text-neutral-200 hover:bg-neutral-200/70 dark:hover:bg-neutral-800 transition-colors"
           >
             {isPlaying ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
-            <span className="hidden xl:inline">{isPlaying ? 'Simulando' : 'Pausado'}</span>
+            <span className="hidden xl:inline">{isPlaying ? 'Pausar' : 'Reanudar'}</span>
           </button>
           {[0.5, 1, 2].map((spd) => (
             <button
               key={spd}
               type="button"
               onClick={() => onChangeSpeed(spd)}
-              className={`rounded-sm px-1.5 py-1 font-mono text-[10px] transition-colors ${
+              className={`rounded-sm px-1.5 py-1 text-[10px] transition-colors ${
                 speedMultiplier === spd
                   ? 'bg-blue-600 text-white'
                   : 'text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100'
@@ -332,7 +332,7 @@ export function TopBar({
             className="inline-flex items-center gap-1 rounded border border-blue-600 px-2 py-1 text-[11px] font-medium text-blue-600 dark:text-blue-400 hover:bg-blue-600/10"
           >
             <Crosshair className="h-3 w-3" />
-            Quitar Trazo
+            Mostrar todo
           </button>
         )}
       </div>
@@ -351,11 +351,11 @@ export function TopBar({
         <button
           type="button"
           onClick={onOpenShare}
-          title="Analizar archivos de proyecto, JSON o compartir enlace"
+          title="Crear desde archivos o compartir el diagrama"
           className="inline-flex items-center gap-1.5 rounded border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 px-2.5 py-1.5 text-xs font-medium text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
         >
           <Share2 className="h-3.5 w-3.5 text-neutral-500 dark:text-neutral-400" />
-          <span className="hidden xl:inline">JSON / Compartir</span>
+          <span className="hidden xl:inline">Importar y compartir</span>
         </button>
 
         <button

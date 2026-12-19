@@ -51,7 +51,9 @@ export const FlowchartNode = memo(function FlowchartNode({
 
       <svg
         viewBox={`0 0 ${dimensions.w} ${dimensions.h}`}
-        className="absolute inset-0 h-full w-full overflow-visible pointer-events-none"
+        // El relleno va por currentColor: al exportar solo se copian los estilos del <svg>, no
+        // los de sus hijos, y con clases fill-* las figuras salían negras.
+        className="absolute inset-0 h-full w-full overflow-visible pointer-events-none text-white dark:text-neutral-900"
         aria-hidden="true"
       >
         {shape === 'start-end' && (
@@ -61,7 +63,7 @@ export const FlowchartNode = memo(function FlowchartNode({
             width={dimensions.w - 3}
             height={dimensions.h - 3}
             rx={(dimensions.h - 3) / 2}
-            className="fill-white dark:fill-neutral-900"
+            fill="currentColor"
             stroke={strokeColor}
             strokeWidth={selected ? 2 : 1.5}
           />
@@ -74,7 +76,7 @@ export const FlowchartNode = memo(function FlowchartNode({
             width={dimensions.w - 3}
             height={dimensions.h - 3}
             rx="6"
-            className="fill-white dark:fill-neutral-900"
+            fill="currentColor"
             stroke={strokeColor}
             strokeWidth={selected ? 2 : 1.5}
           />
@@ -85,7 +87,7 @@ export const FlowchartNode = memo(function FlowchartNode({
             points={`${dimensions.w / 2},2 ${dimensions.w - 2},${dimensions.h / 2} ${
               dimensions.w / 2
             },${dimensions.h - 2} 2,${dimensions.h / 2}`}
-            className="fill-white dark:fill-neutral-900"
+            fill="currentColor"
             stroke={strokeColor}
             strokeWidth={selected ? 2 : 1.5}
             strokeLinejoin="round"
@@ -97,7 +99,7 @@ export const FlowchartNode = memo(function FlowchartNode({
             points={`20,2 ${dimensions.w - 2},2 ${dimensions.w - 20},${dimensions.h - 2} 2,${
               dimensions.h - 2
             }`}
-            className="fill-white dark:fill-neutral-900"
+            fill="currentColor"
             stroke={strokeColor}
             strokeWidth={selected ? 2 : 1.5}
             strokeLinejoin="round"
@@ -112,7 +114,7 @@ export const FlowchartNode = memo(function FlowchartNode({
               width={dimensions.w - 3}
               height={dimensions.h - 3}
               rx="4"
-              className="fill-white dark:fill-neutral-900"
+              fill="currentColor"
               stroke={strokeColor}
               strokeWidth={selected ? 2 : 1.5}
             />
@@ -142,7 +144,7 @@ export const FlowchartNode = memo(function FlowchartNode({
             },${dimensions.h - 22} ${dimensions.w * 0.5},${dimensions.h - 10} T 2,${
               dimensions.h - 10
             } Z`}
-            className="fill-white dark:fill-neutral-900"
+            fill="currentColor"
             stroke={strokeColor}
             strokeWidth={selected ? 2 : 1.5}
             strokeLinejoin="round"
@@ -154,7 +156,7 @@ export const FlowchartNode = memo(function FlowchartNode({
             d={`M 2,2 L ${dimensions.w - 34},2 A 34,${(dimensions.h - 4) / 2} 0 0 1 ${
               dimensions.w - 34
             },${dimensions.h - 2} L 2,${dimensions.h - 2} Z`}
-            className="fill-white dark:fill-neutral-900"
+            fill="currentColor"
             stroke={strokeColor}
             strokeWidth={selected ? 2 : 1.5}
             strokeLinejoin="round"
@@ -166,7 +168,7 @@ export const FlowchartNode = memo(function FlowchartNode({
             cx={dimensions.w / 2}
             cy={dimensions.h / 2}
             r={dimensions.w / 2 - 2}
-            className="fill-white dark:fill-neutral-900"
+            fill="currentColor"
             stroke={strokeColor}
             strokeWidth={selected ? 2 : 1.5}
           />

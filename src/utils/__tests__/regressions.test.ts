@@ -6,13 +6,15 @@ import {
   buildProjectFromBlueprint,
   decodeShareTokenToProject,
   encodeBlueprintToShareToken,
+  projectToBlueprint,
 } from '../blueprint';
+import { slugifyFilename } from '../download';
 import { generateMermaidCode } from '../exportDiagram';
 import { parseProjectJson } from '../persistence';
 import { analyzeSolutionFiles, isSupportedSolutionFile } from '../solutionAnalyzer';
 
-const roundTrip = (project: ArchProject) =>
-  decodeShareTokenToProject(encodeBlueprintToShareToken(project));
+const roundTrip = async (project: ArchProject) =>
+  decodeShareTokenToProject(await encodeBlueprintToShareToken(project));
 
 const techNode = (id: string, data: Record<string, unknown> = {}): AppNode =>
   ({
@@ -44,9 +46,9 @@ const project = (nodes: AppNode[], edges: ArchProject['edges'] = []): ArchProjec
 describe('enlaces compartidos', () => {
   it.each(ARCHITECTURE_TEMPLATES.map((t) => [t.id, t] as const))(
     'conservan posiciones, anclajes e iconos: %s',
-    (_id, template) => {
+    async (_id, template) => {
       const original = createProjectFromTemplate(template);
-      const shared = roundTrip(original);
+      const shared = await roundTrip(original);
 
       for (const node of original.nodes) {
         const copy = shared.nodes.find((n) => n.id === node.id)!;
@@ -69,8 +71,8 @@ describe('enlaces compartidos', () => {
     }
   );
 
-  it('no reinventan etiqueta, puerto ni subtítulo borrados por el usuario', () => {
-    const shared = roundTrip(
+  it('no reinventan etiqueta, puerto ni subtítulo borrados por el usuario', async () => {
+    const shared = await roundTrip(
       project(
         [techNode('a', { port: '', subtitle: '' }), techNode('b')],
         [
@@ -89,20 +91,47 @@ describe('enlaces compartidos', () => {
     expect(shared.nodes[0].data.subtitle).toBeFalsy();
   });
 
-  it('conservan el icono y el nombre de los componentes personalizados', () => {
+  it('conservan el icono y el nombre de los componentes personalizados', async () => {
     const custom = techNode('c', {
       techName: 'API',
       iconKind: 'generic',
       iconKey: 'mail',
       category: 'backend',
     });
-    expect(roundTrip(project([custom])).nodes[0].data).toMatchObject({
+    expect((await roundTrip(project([custom]))).nodes[0].data).toMatchObject({
       techName: 'API',
       iconKind: 'generic',
       iconKey: 'mail',
       category: 'backend',
     });
   });
+});
+
+describe('formato del enlace', () => {
+  it('comprime el diagrama a menos de la mitad', async () => {
+    const proj = createProjectFromTemplate(ARCHITECTURE_TEMPLATES[2]);
+    const plain = btoa(unescape(encodeURIComponent(JSON.stringify(projectToBlueprint(proj)))));
+    const token = await encodeBlueprintToShareToken(proj);
+    expect(token).toMatch(/^z\.[\w-]+$/);
+    expect(token.length).toBeLessThan(plain.length / 2);
+  });
+
+  it('sigue abriendo enlaces antiguos sin comprimir ni posiciones', async () => {
+    const old = { name: 'Añejo', apps: [{ id: 'a', tech: 'React' }], connections: [] };
+    const token = btoa(unescape(encodeURIComponent(JSON.stringify(old)))).replace(/=+$/, '');
+    const proj = await decodeShareTokenToProject(token);
+    expect(proj.name).toBe('Añejo');
+    expect(proj.nodes).toHaveLength(1);
+  });
+
+  it.each(['basura', 'z.AAAA', 'z.', ''])('rechaza el token inválido "%s"', async (token) => {
+    await expect(decodeShareTokenToProject(token)).rejects.toThrow();
+  });
+});
+
+it('genera nombres de archivo sin perder letras acentuadas', () => {
+  expect(slugifyFilename('Básica: Ñandú & API', 'x')).toBe('basica-nandu-api');
+  expect(slugifyFilename('***', 'x')).toBe('x');
 });
 
 describe('Blueprint', () => {
@@ -166,6 +195,24 @@ describe('analizador de soluciones', () => {
       { name: 'package.json', content: JSON.stringify({ name: 'w', dependencies: { next: '1', pg: '1' } }) },
     ]);
     expect(blueprint.zones?.map((z) => z.id)).toEqual(['zone_data']);
+  });
+
+  it('une los manifiestos de un mismo servicio y separa los de carpetas distintas', () => {
+    const { blueprint } = analyzeSolutionFiles([
+      { name: 'appsettings.json', relativePath: 'Api/appsettings.json', content: '{"c":"Initial Catalog=x","r":"redis:6379"}' },
+      { name: 'Api.csproj', relativePath: 'Api/Api.csproj', content: '<Project><PackageReference Include="Npgsql"/></Project>' },
+      { name: 'Jobs.csproj', relativePath: 'Jobs/Jobs.csproj', content: '<Project/>' },
+      { name: 'requirements.txt', relativePath: 'ml/requirements.txt', content: 'redis' },
+      { name: 'pyproject.toml', relativePath: 'ml/pyproject.toml', content: 'fastapi' },
+    ]);
+    const services = blueprint.apps.filter((a) => a.zone === 'zone_apps');
+    expect(services.map((a) => [a.label, a.tech])).toEqual([
+      ['Api', 'dotnet'],
+      ['Jobs', 'dotnet'],
+      ['ml', 'fastapi'],
+    ]);
+    const apiTargets = blueprint.connections?.filter((c) => c.from === services[0].id).map((c) => c.to);
+    expect(apiTargets?.sort()).toEqual(['infra_mssql', 'infra_postgresql', 'infra_redis']);
   });
 
   it('lee depends_on en línea y puertos con IP en docker-compose', () => {

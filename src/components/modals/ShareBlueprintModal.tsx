@@ -9,7 +9,6 @@ import {
   FolderSearch,
   Link2,
   Share2,
-  Sparkles,
   X,
 } from 'lucide-react';
 import type { ArchProject } from '../../types/architecture';
@@ -20,7 +19,7 @@ import {
   parseAnyJsonToProject,
   projectToBlueprint,
 } from '../../utils/blueprint';
-import { copyText, slugifyFilename, triggerDownload } from '../../utils/exportDiagram';
+import { copyText, slugifyFilename, triggerDownload } from '../../utils/download';
 import {
   analyzeSolutionFiles,
   isSupportedSolutionFile,
@@ -159,14 +158,26 @@ export function ShareBlueprintModal({
     [open, project]
   );
 
-  const shareUrl = useMemo(() => {
-    if (!open || !hasShareableNodes) return '';
-    try {
-      const token = encodeBlueprintToShareToken(project);
-      return `${window.location.origin}${window.location.pathname}#share=${token}`;
-    } catch {
-      return '';
+  const [shareUrl, setShareUrl] = useState('');
+  useEffect(() => {
+    if (!open || !hasShareableNodes) {
+      setShareUrl('');
+      return;
     }
+    let cancelled = false;
+    encodeBlueprintToShareToken(project)
+      .then((token) => {
+        if (!cancelled) {
+          setShareUrl(`${window.location.origin}${window.location.pathname}#share=${token}`);
+        }
+      })
+      .catch((err) => {
+        console.warn('No se pudo generar el enlace para compartir.', err);
+        if (!cancelled) setShareUrl('');
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [hasShareableNodes, open, project]);
 
   const previewSummary = useMemo(() => {
@@ -309,7 +320,7 @@ export function ShareBlueprintModal({
             <Share2 className="h-4 w-4 text-neutral-500 dark:text-neutral-400" />
             <div>
               <h3 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
-                Analizar Proyecto, JSON y Compartir
+                Importar y compartir
               </h3>
               <p className="text-xs text-neutral-500 dark:text-neutral-400">
                 Lee <code className="font-mono">package.json</code>, <code className="font-mono">.csproj</code>,{' '}
@@ -342,7 +353,7 @@ export function ShareBlueprintModal({
             }`}
           >
             <FolderSearch className="h-3.5 w-3.5" />
-            Desde Archivos del Proyecto
+            Desde archivos
           </button>
           <button
             type="button"
@@ -357,7 +368,7 @@ export function ShareBlueprintModal({
             }`}
           >
             <FileCode2 className="h-3.5 w-3.5" />
-            Pegar JSON / Blueprint
+            Desde JSON
           </button>
           <button
             type="button"
@@ -372,7 +383,7 @@ export function ShareBlueprintModal({
             }`}
           >
             <Link2 className="h-3.5 w-3.5" />
-            Compartir Diagrama
+            Compartir
           </button>
         </div>
 
@@ -394,7 +405,7 @@ export function ShareBlueprintModal({
             >
               <FolderSearch className="mx-auto h-7 w-7 text-neutral-400 mb-2" />
               <div className="text-xs font-semibold text-neutral-800 dark:text-neutral-100">
-                Arrastra uno o varios archivos de tu solución aquí
+                Arrastra aquí los archivos de tu proyecto
               </div>
               <p className="mt-1 text-[11px] text-neutral-500 dark:text-neutral-400">
                 Compatible con <code className="font-mono">package.json</code>,{' '}
@@ -413,7 +424,7 @@ export function ShareBlueprintModal({
                   className="inline-flex items-center gap-1.5 rounded bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700"
                 >
                   <FileUp className="h-3.5 w-3.5" />
-                  Seleccionar Archivo(s)
+                  Elegir archivos
                 </button>
                 <button
                   type="button"
@@ -421,7 +432,7 @@ export function ShareBlueprintModal({
                   className="inline-flex items-center gap-1.5 rounded border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 px-3 py-1.5 text-xs font-medium text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800"
                 >
                   <FolderSearch className="h-3.5 w-3.5 text-neutral-500" />
-                  Escanear Carpeta
+                  Elegir carpeta
                 </button>
                 <button
                   type="button"
@@ -431,7 +442,7 @@ export function ShareBlueprintModal({
                   }}
                   className="inline-flex items-center gap-1.5 rounded border border-neutral-200 dark:border-neutral-800 px-3 py-1.5 text-xs font-medium text-neutral-600 dark:text-neutral-300 hover:border-blue-600"
                 >
-                  Demo Monorepo
+                  Ejemplo: monorepo
                 </button>
                 <button
                   type="button"
@@ -441,7 +452,7 @@ export function ShareBlueprintModal({
                   }}
                   className="inline-flex items-center gap-1.5 rounded border border-neutral-200 dark:border-neutral-800 px-3 py-1.5 text-xs font-medium text-neutral-600 dark:text-neutral-300 hover:border-blue-600"
                 >
-                  Demo .NET + Legacy
+                  Ejemplo: .NET
                 </button>
               </div>
 
@@ -479,7 +490,7 @@ export function ShareBlueprintModal({
                     <Check className="h-4 w-4 text-blue-600 shrink-0" />
                     <span>
                       {solutionAnalysis.blueprint.apps.length} componentes y{' '}
-                      {solutionAnalysis.blueprint.connections?.length ?? 0} flujos detectados
+                      {solutionAnalysis.blueprint.connections?.length ?? 0} conexiones
                     </span>
                   </div>
                   <button
@@ -487,19 +498,18 @@ export function ShareBlueprintModal({
                     onClick={handleBuildFromSolution}
                     className="inline-flex items-center gap-1.5 rounded bg-blue-600 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-blue-700"
                   >
-                    <Sparkles className="h-3.5 w-3.5" />
-                    Armar Arquitectura
+                    Crear diagrama
                   </button>
                 </div>
 
-                <div className="text-[11px] font-mono text-neutral-500 dark:text-neutral-400">
+                <div className="text-[11px] text-neutral-500 dark:text-neutral-400">
                   Archivos: {solutionAnalysis.analyzedFiles.join(', ')}
                 </div>
 
                 {solutionAnalysis.detectedLibraries.length > 0 && (
                   <div className="text-[11px] text-neutral-600 dark:text-neutral-300">
                     <span className="text-neutral-400">Tecnologías: </span>
-                    <span className="font-mono">{solutionAnalysis.detectedLibraries.join(' · ')}</span>
+                    <span>{solutionAnalysis.detectedLibraries.join(', ')}</span>
                   </div>
                 )}
               </div>
@@ -564,8 +574,8 @@ export function ShareBlueprintModal({
                 <div className="flex items-center gap-2 text-neutral-700 dark:text-neutral-200">
                   <Check className="h-3.5 w-3.5 text-blue-600 shrink-0" />
                   <span>
-                    <strong>{previewSummary.name}</strong> · {previewSummary.nodes} apps ·{' '}
-                    {previewSummary.zones} zonas · {previewSummary.edges} flujos
+                    <strong>{previewSummary.name}</strong>: {previewSummary.nodes} componentes,{' '}
+                    {previewSummary.zones} zonas y {previewSummary.edges} conexiones
                   </span>
                 </div>
               ) : (
@@ -580,8 +590,7 @@ export function ShareBlueprintModal({
                 onClick={handleBuildFromJson}
                 className="inline-flex items-center gap-1.5 rounded bg-blue-600 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-40"
               >
-                <Sparkles className="h-3.5 w-3.5" />
-                Armar Diagrama
+                Crear diagrama
               </button>
             </div>
 
@@ -598,7 +607,7 @@ export function ShareBlueprintModal({
             <div className="p-5 space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-neutral-800 dark:text-neutral-200">
-                  Enlace directo para compartir
+                  Enlace
                 </span>
                 <button
                   type="button"
@@ -637,7 +646,7 @@ export function ShareBlueprintModal({
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-neutral-800 dark:text-neutral-200">
                   <Code2 className="h-4 w-4 text-neutral-500" />
-                  Manifiesto Blueprint JSON
+                  Diagrama en JSON
                 </div>
                 <div className="flex items-center gap-1.5">
                   <button

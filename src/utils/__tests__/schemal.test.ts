@@ -153,11 +153,11 @@ describe('Schemal core utilities', () => {
     expect(detected.edges.length).toBeGreaterThan(0);
   });
 
-  it('encodes and decodes UTF-8 share tokens without data loss', () => {
+  it('encodes and decodes UTF-8 share tokens without data loss', async () => {
     const proj = createProjectFromTemplate(ARCHITECTURE_TEMPLATES[0]);
     proj.name = 'Arquitectura Producción España & México';
-    const token = encodeBlueprintToShareToken(proj);
-    const decoded = decodeShareTokenToProject(token);
+    const token = await encodeBlueprintToShareToken(proj);
+    const decoded = await decodeShareTokenToProject(token);
 
     expect(decoded.name).toBe(proj.name);
     expect(decoded.nodes).toHaveLength(proj.nodes.length);

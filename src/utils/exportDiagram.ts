@@ -2,8 +2,31 @@ import { getViewportForBounds, type Rect } from '@xyflow/react';
 import { GIFEncoder, applyPalette, quantize } from 'gifenc';
 import { toCanvas, toSvg } from 'html-to-image';
 import type { AppEdge, AppNode, FlowSpeed } from '../types/architecture';
+import { triggerDownload } from './download';
 
 export type ExportCaptureMode = 'full' | 'viewport';
+export type ExportTheme = 'dark' | 'light';
+
+/**
+ * Pone el lienzo en el tema pedido mientras se captura y devuelve cómo restaurarlo.
+ * html-to-image copia estilos calculados, así que el cambio tiene que ser en el DOM real.
+ */
+function applyExportTheme(wrapperElement: HTMLElement, theme: ExportTheme): () => void {
+  const flowEl = wrapperElement.querySelector<HTMLElement>('.react-flow');
+  const themed = [document.documentElement, flowEl].filter((el): el is HTMLElement => el !== null);
+  const previous = themed.map((el) => el.classList.contains('dark'));
+  themed.forEach((el) => el.classList.toggle('dark', theme === 'dark'));
+
+  // El color de los puntos viene de una hoja de estilos que la captura no copia
+  const dots = wrapperElement.querySelector<SVGElement>('.react-flow__background circle');
+  const previousDots = dots?.style.fill ?? '';
+  if (dots) dots.style.fill = theme === 'dark' ? '#262626' : '#d4d4d4';
+
+  return () => {
+    themed.forEach((el, i) => el.classList.toggle('dark', previous[i]));
+    if (dots) dots.style.fill = previousDots;
+  };
+}
 
 function sanitizeMermaidId(id: string): string {
   const clean = id.replace(/[^a-zA-Z0-9_]/g, '_');
@@ -100,58 +123,6 @@ export function generateMermaidCode(nodes: AppNode[], edges: AppEdge[]): string 
   return lines.join('\n');
 }
 
-/** Convierte un nombre de proyecto en nombre de archivo ("Básica" → "basica"). */
-export function slugifyFilename(name: string, fallback: string): string {
-  return (
-    name
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-|-$/g, '') || fallback
-  );
-}
-
-/** Copia texto al portapapeles, con respaldo para contextos sin navigator.clipboard. */
-export async function copyText(text: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch (err) {
-    console.warn('Fallo en navigator.clipboard; usando respaldo:', err);
-    const area = document.createElement('textarea');
-    area.value = text;
-    area.style.position = 'fixed';
-    area.style.opacity = '0';
-    document.body.appendChild(area);
-    area.select();
-    const copied = document.execCommand('copy');
-    document.body.removeChild(area);
-    return copied;
-  }
-}
-
-export function triggerDownload(urlOrBlob: string | Blob, filename: string): void {
-  const link = document.createElement('a');
-  if (typeof urlOrBlob === 'string') {
-    link.href = urlOrBlob;
-    link.download = filename;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    return;
-  }
-
-  const objectUrl = URL.createObjectURL(urlOrBlob);
-  link.href = objectUrl;
-  link.download = filename;
-  link.rel = 'noopener';
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  setTimeout(() => URL.revokeObjectURL(objectUrl), 10_000);
-}
-
 function canvasToBlob(
   canvas: HTMLCanvasElement,
   mimeType: 'image/png' | 'image/jpeg',
@@ -239,6 +210,7 @@ export async function exportStaticDiagram(options: {
   captureMode?: ExportCaptureMode;
   format: 'png' | 'jpeg' | 'svg';
   backgroundColor: string;
+  theme: ExportTheme;
   filename: string;
 }): Promise<void> {
   const {
@@ -248,10 +220,12 @@ export async function exportStaticDiagram(options: {
     captureMode = 'full',
     format,
     backgroundColor,
+    theme,
     filename,
   } = options;
 
   wrapperElement.classList.add('schemal-exporting');
+  const restoreTheme = applyExportTheme(wrapperElement, theme);
   try {
     let targetEl = wrapperElement;
     let exportOptions: Parameters<typeof toCanvas>[1] = {
@@ -297,6 +271,7 @@ export async function exportStaticDiagram(options: {
       triggerDownload(blob, filename);
     }
   } finally {
+    restoreTheme();
     wrapperElement.classList.remove('schemal-exporting');
   }
 }
@@ -327,6 +302,7 @@ export async function exportAnimatedGif(options: {
   nodes?: AppNode[];
   edges: AppEdge[];
   backgroundColor: string;
+  theme: ExportTheme;
   filename: string;
   fps?: number;
   durationMs?: number;
@@ -340,6 +316,7 @@ export async function exportAnimatedGif(options: {
     nodes = [],
     edges,
     backgroundColor,
+    theme,
     filename,
     fps = 18,
     durationMs = 2000,
@@ -347,6 +324,7 @@ export async function exportAnimatedGif(options: {
   } = options;
 
   wrapperElement.classList.add('schemal-exporting', 'schemal-hide-particles');
+  const restoreTheme = applyExportTheme(wrapperElement, theme);
   onProgress?.(5);
 
   try {
@@ -448,6 +426,8 @@ export async function exportAnimatedGif(options: {
       throw new Error('El área de exportación resultó vacía.');
     }
 
+    // La base ya está capturada; el resto se dibuja en un canvas aparte.
+    restoreTheme();
     onProgress?.(22);
 
     const width = baseCanvas.width;
@@ -553,6 +533,7 @@ export async function exportAnimatedGif(options: {
     triggerDownload(blob, filename);
     onProgress?.(100);
   } finally {
+    restoreTheme();
     wrapperElement.classList.remove('schemal-exporting', 'schemal-hide-particles');
   }
 }
