@@ -1,4 +1,4 @@
-import type { AppEdge, AppNode } from '../types/architecture';
+import type { AppEdge } from '../types/architecture';
 
 export interface FlowTraceResult {
   nodeIds: Set<string>;
@@ -11,7 +11,6 @@ export interface FlowTraceResult {
  */
 export function computeFlowTrace(
   rootNodeId: string | null,
-  _nodes: AppNode[],
   edges: AppEdge[]
 ): FlowTraceResult | null {
   if (!rootNodeId) return null;

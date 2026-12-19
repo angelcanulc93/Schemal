@@ -108,8 +108,6 @@ export interface CatalogItem {
 export interface CategoryMeta {
   id: ModuleCategory;
   label: string;
-  accent: string;
-  description: string;
 }
 
 export interface ArchProject {
@@ -120,10 +118,4 @@ export interface ArchProject {
   updatedAt: number;
   nodes: AppNode[];
   edges: AppEdge[];
-}
-
-export interface SimulationConfig {
-  isPlaying: boolean;
-  globalSpeedMultiplier: number;
-  focusNodeId: string | null;
 }

@@ -4,86 +4,58 @@ export const MODULE_CATEGORIES: CategoryMeta[] = [
   {
     id: 'clients',
     label: 'Clientes & Edge',
-    accent: '#38bdf8',
-    description: 'Navegadores, apps móviles, CDN y balanceadores',
   },
   {
     id: 'frontend',
     label: 'Tecnologías Frontend',
-    accent: '#61dafb',
-    description: 'Frameworks SPA, SSR y clientes web',
   },
   {
     id: 'backend',
     label: 'Backend & APIs',
-    accent: '#22c55e',
-    description: 'Servicios REST, GraphQL, gRPC y microservicios',
   },
   {
     id: 'database',
     label: 'Bases de Datos',
-    accent: '#6366f1',
-    description: 'SQL, NoSQL, BaaS y motores de búsqueda',
   },
   {
     id: 'cache_queue',
     label: 'Caché & Mensajería',
-    accent: '#f97316',
-    description: 'Caché en memoria, colas, streams y webhooks',
   },
   {
     id: 'cloud',
     label: 'Servicios de Nube',
-    accent: '#f59e0b',
-    description: 'Proveedores cloud, storage y hosting',
   },
   {
     id: 'security',
     label: 'Seguridad & Auth',
-    accent: '#ec4899',
-    description: 'Autenticación, SSO, WAF y gestión de secretos',
   },
   {
     id: 'devops',
     label: 'DevOps & Observabilidad',
-    accent: '#a855f7',
-    description: 'Contenedores, orquestación, CI/CD y monitoreo',
   },
   {
     id: 'ai',
     label: 'IA, Servidores & Modelos',
-    accent: '#14b8a6',
-    description: 'DGX Spark, vLLM, Qwen, Claude, Gemini, RAG y MCP',
   },
   {
     id: 'dev_tools',
     label: 'IDEs & Agentes de Código',
-    accent: '#2563eb',
-    description: 'VS Code, Visual Studio, OpenCode, Claude Code, Codex, Cursor',
   },
   {
     id: 'workflows',
     label: 'Flujos TI & Workers',
-    accent: '#06b6d4',
-    description: 'Orquestadores, Cron, ETL, Workers, n8n, Airflow y Temporal',
   },
   {
     id: 'flowchart',
     label: 'Diagramas de Flujo',
-    accent: '#2563eb',
-    description: 'Inicio/Fin, Proceso, Decisión (Rombo), E/S, Subproceso y Documento',
   },
   {
     id: 'legacy',
     label: 'Legacy & Enterprise',
-    accent: '#eab308',
-    description: '.NET Framework, SOAP/WSDL, Oracle, SQL Server, Mainframe y FTP',
   },
   {
     id: 'containers',
     label: 'Zonas / Contenedores',
-    accent: '#94a3b8',
-    description: 'Grupos redimensionables para organizar capas',
   },
 ];
 

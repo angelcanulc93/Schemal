@@ -98,6 +98,20 @@ const MAX_HISTORY = 50;
 // ?embed=1 → vista de solo lectura en memoria (iframes del portafolio y capturas).
 const IS_EMBED = new URLSearchParams(window.location.search).get('embed') === '1';
 
+const DEFAULT_EDGE_DATA: FlowEdgeData = {
+  direction: 'forward',
+  speed: 'normal',
+  color: '#2563eb',
+  pathType: 'smoothstep',
+};
+
+/** Quita la selección conservando la referencia si no había nada seleccionado. */
+function deselectAll<T extends { selected?: boolean }>(items: T[]): T[] {
+  return items.some((i) => i.selected)
+    ? items.map((i) => (i.selected ? { ...i, selected: false } : i))
+    : items;
+}
+
 function createNodeFromCatalog(
   item: CatalogItem,
   position: { x: number; y: number }
@@ -166,6 +180,16 @@ function getNodeBoxSize(node: AppNode): { width: number; height: number } {
     width: Number.isFinite(width) && width > 0 ? width : defaultW,
     height: Number.isFinite(height) && height > 0 ? height : defaultH,
   };
+}
+
+function groupContains(group: AppNode, x: number, y: number): boolean {
+  const { width, height } = getNodeBoxSize(group);
+  return (
+    x >= group.position.x &&
+    x <= group.position.x + width &&
+    y >= group.position.y &&
+    y <= group.position.y + height
+  );
 }
 
 function ensureParentsBeforeChildren(nds: AppNode[]): AppNode[] {
@@ -241,7 +265,7 @@ function SchemalWorkspace() {
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
 
   const [theme, setTheme] = useState<'dark' | 'light'>(getInitialTheme);
-  const [saveStatus, setSaveStatus] = useState<'saved' | 'saving'>('saved');
+  const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'error'>('saved');
 
   // Simulation & Focus
   const [isPlaying, setIsPlaying] = useState(true);
@@ -259,7 +283,9 @@ function SchemalWorkspace() {
   const [leftSidebarOpen, setLeftSidebarOpen] = useState(!IS_EMBED);
   const [rightSidebarOpen, setRightSidebarOpen] = useState(!IS_EMBED);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [interactionMode, setInteractionMode] = useState<'move' | 'connect' | 'pan'>('move');
+  const [interactionMode, setInteractionMode] = useState<'move' | 'connect' | 'pan'>(
+    IS_EMBED ? 'pan' : 'move'
+  );
   const isCanvasLocked = interactionMode === 'pan';
   const [connectSourceId, setConnectSourceId] = useState<string | null>(null);
   const preFullscreenPanelsRef = useRef<{ left: boolean; right: boolean }>({
@@ -292,15 +318,15 @@ function SchemalWorkspace() {
   const clearCanvasSelection = useCallback(() => {
     setSelectedNodeId(null);
     setSelectedEdgeId(null);
-    setNodes((nds) => (nds.some((n) => n.selected) ? nds.map((n) => (n.selected ? { ...n, selected: false } : n)) : nds));
-    setEdges((eds) => (eds.some((e) => e.selected) ? eds.map((e) => (e.selected ? { ...e, selected: false } : e)) : eds));
+    setNodes(deselectAll);
+    setEdges(deselectAll);
   }, [setEdges, setNodes]);
 
   const selectSingleEdge = useCallback(
     (edgeId: string, openInspector = false) => {
       setSelectedEdgeId(edgeId);
       setSelectedNodeId(null);
-      setNodes((nds) => (nds.some((n) => n.selected) ? nds.map((n) => (n.selected ? { ...n, selected: false } : n)) : nds));
+      setNodes(deselectAll);
       setEdges((eds) =>
         eds.map((e) =>
           e.id === edgeId
@@ -442,12 +468,11 @@ function SchemalWorkspace() {
     try {
       await saveProject(fullProject);
       lastSavedSignatureRef.current = sig;
-      const updatedList = await listProjects();
-      setProjects(updatedList);
+      setProjects(await listProjects());
+      setSaveStatus('saved');
     } catch (err) {
       console.warn('No se pudo guardar el proyecto en IndexedDB.', err);
-    } finally {
-      setSaveStatus('saved');
+      setSaveStatus('error');
     }
   }, [getProjectSignature]);
 
@@ -582,6 +607,20 @@ function SchemalWorkspace() {
     [cancelPendingSave, getProjectSignature, reactFlow, setEdges, setNodes]
   );
 
+  // Guarda y refresca la lista; si IndexedDB falla, los proyectos siguen en memoria.
+  const storeProjects = useCallback(async (toStore: ArchProject[]) => {
+    try {
+      for (const proj of toStore) {
+        await saveProject(proj);
+      }
+      setProjects(await listProjects());
+    } catch (err) {
+      console.warn('No se pudo guardar en IndexedDB; cargando en memoria.', err);
+      const ids = new Set(toStore.map((p) => p.id));
+      setProjects((prev) => [...toStore, ...prev.filter((p) => !ids.has(p.id))]);
+    }
+  }, []);
+
   const tryLoadShareHash = useCallback(async (): Promise<boolean> => {
     const hash = window.location.hash;
     if (!hash.startsWith('#share=')) return false;
@@ -595,19 +634,11 @@ function SchemalWorkspace() {
       return false;
     }
 
-    try {
-      await saveProject(sharedProject);
-      const updated = await listProjects();
-      setProjects(updated);
-    } catch (err) {
-      console.warn('No se pudo guardar el proyecto compartido en IndexedDB; cargando en memoria.', err);
-      setProjects((prev) => [sharedProject, ...prev.filter((p) => p.id !== sharedProject.id)]);
-    }
-
+    await storeProjects([sharedProject]);
     loadProjectIntoCanvas(sharedProject);
     window.history.replaceState(null, '', window.location.pathname + window.location.search);
     return true;
-  }, [loadProjectIntoCanvas]);
+  }, [loadProjectIntoCanvas, storeProjects]);
 
   // Initial load from shared URL hash or IndexedDB
   useEffect(() => {
@@ -665,7 +696,6 @@ function SchemalWorkspace() {
     };
   }, [loadProjectIntoCanvas, tryLoadShareHash]);
 
-  // Support pasting a #share= link into an already-open tab
   // En modo embed, reencuadrar cuando el iframe cambie de tamaño
   useEffect(() => {
     if (!IS_EMBED) return;
@@ -681,6 +711,7 @@ function SchemalWorkspace() {
     };
   }, [reactFlow]);
 
+  // Support pasting a #share= link into an already-open tab
   useEffect(() => {
     if (IS_EMBED) return;
     const onHashChange = () => {
@@ -727,17 +758,18 @@ function SchemalWorkspace() {
       };
 
       void (async () => {
+        let status: 'saved' | 'error' = 'saved';
         try {
           await saveProject(fullProject);
           lastSavedSignatureRef.current = latestSig;
-          const updatedList = await listProjects();
-          setProjects(updatedList);
+          setProjects(await listProjects());
         } catch (err) {
           console.warn('Error al guardar cambios en IndexedDB.', err);
-        } finally {
-          if (activeProjectMetaRef.current?.id === targetId) {
-            setSaveStatus('saved');
-          }
+          status = 'error';
+        }
+        // Si hay otro guardado programado, es ese el que debe informar el estado.
+        if (activeProjectMetaRef.current?.id === targetId && autoSaveTimerRef.current === null) {
+          setSaveStatus(status);
         }
       })();
     }, 750);
@@ -776,7 +808,7 @@ function SchemalWorkspace() {
 
   // Merge live active project into ProjectsModal list so counts/name/backup/duplicate are never stale
   const projectsForModal = useMemo(() => {
-    if (!activeProjectMeta) return projects;
+    if (!projectsModalOpen || !activeProjectMeta) return projects;
     const liveProject: ArchProject = {
       ...currentProject,
       nodes: sanitizeNodes(nodes),
@@ -786,72 +818,54 @@ function SchemalWorkspace() {
     return exists
       ? projects.map((p) => (p.id === activeProjectMeta.id ? { ...liveProject, updatedAt: p.updatedAt } : p))
       : [liveProject, ...projects];
-  }, [activeProjectMeta, currentProject, edges, nodes, projects]);
+  }, [activeProjectMeta, currentProject, edges, nodes, projects, projectsModalOpen]);
 
   // Undo / Redo handlers (reconciles selection and ignores no-op duplicates)
+  const restoreSnapshot = useCallback(
+    (snap: HistorySnapshot) => {
+      lastTextHistoryAtRef.current = 0;
+      lastTextHistoryKeyRef.current = '';
+      const nextNodeId = snap.nodes.some((n) => n.id === selectedNodeId) ? selectedNodeId : null;
+      const nextEdgeId = snap.edges.some((e) => e.id === selectedEdgeId) ? selectedEdgeId : null;
+      setNodes(snap.nodes.map((n) => ({ ...n, selected: n.id === nextNodeId })));
+      setEdges(snap.edges.map((e) => ({ ...e, selected: e.id === nextEdgeId })));
+      setSelectedNodeId(nextNodeId);
+      setSelectedEdgeId(nextEdgeId);
+      setFocusNodeId((id) => (snap.nodes.some((n) => n.id === id) ? id : null));
+      setConnectSourceId((id) => (snap.nodes.some((n) => n.id === id) ? id : null));
+    },
+    [selectedEdgeId, selectedNodeId, setEdges, setNodes]
+  );
+
+  const takeSnapshot = useCallback(
+    (): HistorySnapshot => ({
+      nodes: sanitizeNodes(structuredClone(nodesRef.current)),
+      edges: sanitizeEdges(structuredClone(edgesRef.current)),
+    }),
+    []
+  );
+
   const handleUndo = useCallback(() => {
-    if (past.length === 0) return;
     const previous = past[past.length - 1];
-    lastTextHistoryAtRef.current = 0;
-    lastTextHistoryKeyRef.current = '';
+    if (!previous) return;
+    const current = takeSnapshot();
     setPast((p) => p.slice(0, -1));
-    setFuture((f) => [
-      {
-        nodes: sanitizeNodes(structuredClone(nodes)),
-        edges: sanitizeEdges(structuredClone(edges)),
-      },
-      ...f,
-    ]);
-    const nextNodeId =
-      selectedNodeId && previous.nodes.some((n) => n.id === selectedNodeId) ? selectedNodeId : null;
-    const nextEdgeId =
-      selectedEdgeId && previous.edges.some((e) => e.id === selectedEdgeId) ? selectedEdgeId : null;
-    setNodes(
-      previous.nodes.map((n) => (n.id === nextNodeId ? { ...n, selected: true } : { ...n, selected: false }))
-    );
-    setEdges(
-      previous.edges.map((e) => (e.id === nextEdgeId ? { ...e, selected: true } : { ...e, selected: false }))
-    );
-    setSelectedNodeId(nextNodeId);
-    setSelectedEdgeId(nextEdgeId);
-    if (focusNodeId && !previous.nodes.some((n) => n.id === focusNodeId)) {
-      setFocusNodeId(null);
-    }
-  }, [edges, focusNodeId, nodes, past, selectedEdgeId, selectedNodeId, setEdges, setNodes]);
+    setFuture((f) => [current, ...f]);
+    restoreSnapshot(previous);
+  }, [past, restoreSnapshot, takeSnapshot]);
 
   const handleRedo = useCallback(() => {
-    if (future.length === 0) return;
     const next = future[0];
-    lastTextHistoryAtRef.current = 0;
-    lastTextHistoryKeyRef.current = '';
+    if (!next) return;
+    const current = takeSnapshot();
     setFuture((f) => f.slice(1));
-    setPast((p) => [
-      ...p,
-      {
-        nodes: sanitizeNodes(structuredClone(nodes)),
-        edges: sanitizeEdges(structuredClone(edges)),
-      },
-    ]);
-    const nextNodeId =
-      selectedNodeId && next.nodes.some((n) => n.id === selectedNodeId) ? selectedNodeId : null;
-    const nextEdgeId =
-      selectedEdgeId && next.edges.some((e) => e.id === selectedEdgeId) ? selectedEdgeId : null;
-    setNodes(
-      next.nodes.map((n) => (n.id === nextNodeId ? { ...n, selected: true } : { ...n, selected: false }))
-    );
-    setEdges(
-      next.edges.map((e) => (e.id === nextEdgeId ? { ...e, selected: true } : { ...e, selected: false }))
-    );
-    setSelectedNodeId(nextNodeId);
-    setSelectedEdgeId(nextEdgeId);
-    if (focusNodeId && !next.nodes.some((n) => n.id === focusNodeId)) {
-      setFocusNodeId(null);
-    }
-  }, [edges, focusNodeId, future, nodes, selectedEdgeId, selectedNodeId, setEdges, setNodes]);
+    setPast((p) => [...p, current]);
+    restoreSnapshot(next);
+  }, [future, restoreSnapshot, takeSnapshot]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (anyModalOpen) return;
+      if (IS_EMBED || anyModalOpen) return;
 
       if (e.key === 'Escape' && interactionMode === 'connect') {
         if (connectSourceId) {
@@ -933,18 +947,15 @@ function SchemalWorkspace() {
         selected: true,
         data: {
           label: 'REST',
-          direction: 'forward',
-          speed: 'normal',
-          color: '#2563eb',
+          ...DEFAULT_EDGE_DATA,
           returnColor: '#525252',
-          pathType: 'smoothstep',
         },
       };
-      setNodes((nds) => (nds.some((n) => n.selected) ? nds.map((n) => (n.selected ? { ...n, selected: false } : n)) : nds));
+      setNodes(deselectAll);
       setEdges((eds) =>
         addEdge(
           newEdge,
-          eds.map((e) => (e.selected ? { ...e, selected: false } : e))
+          deselectAll(eds)
         )
       );
       setSelectedEdgeId(newEdge.id);
@@ -961,9 +972,19 @@ function SchemalWorkspace() {
       if (!newConnection.source || !newConnection.target || newConnection.source === newConnection.target) {
         return;
       }
-      pushHistory(nodesRef.current, edgesRef.current);
       const baseEdge = edgesRef.current.find((e) => e.id === oldEdge.id) ?? oldEdge;
-      setEdges((eds) => reconnectEdge(baseEdge, newConnection, eds));
+      if (
+        baseEdge.source === newConnection.source &&
+        baseEdge.target === newConnection.target &&
+        (baseEdge.sourceHandle ?? null) === newConnection.sourceHandle &&
+        (baseEdge.targetHandle ?? null) === newConnection.targetHandle
+      ) {
+        return;
+      }
+      pushHistory(nodesRef.current, edgesRef.current);
+      // Conservar el id: el generado por React Flow se repite entre conexiones paralelas
+      // y además haría perder la selección.
+      setEdges((eds) => reconnectEdge(baseEdge, newConnection, eds, { shouldReplaceId: false }));
     },
     [pushHistory, setEdges]
   );
@@ -983,10 +1004,7 @@ function SchemalWorkspace() {
               ? {
                   ...e,
                   data: {
-                    direction: 'forward',
-                    speed: 'normal',
-                    color: '#2563eb',
-                    pathType: 'smoothstep',
+                    ...DEFAULT_EDGE_DATA,
                     ...e.data,
                     waypoints: waypoints.length > 0 ? waypoints : undefined,
                   },
@@ -1012,10 +1030,7 @@ function SchemalWorkspace() {
             return {
               ...e,
               data: {
-                direction: 'forward',
-                speed: 'normal',
-                color: '#2563eb',
-                pathType: 'smoothstep',
+                ...DEFAULT_EDGE_DATA,
                 ...e.data,
                 waypoints: next.length > 0 ? next : undefined,
               },
@@ -1043,17 +1058,7 @@ function SchemalWorkspace() {
 
       if (newNode.type !== 'groupNode') {
         const groups = nodes.filter((n) => n.type === 'groupNode');
-        const centerX = flowPos.x + 95;
-        const centerY = flowPos.y + 36;
-        const hostGroup = groups.find((g) => {
-          const { width, height } = getNodeBoxSize(g);
-          return (
-            centerX >= g.position.x &&
-            centerX <= g.position.x + width &&
-            centerY >= g.position.y &&
-            centerY <= g.position.y + height
-          );
-        });
+        const hostGroup = groups.find((g) => groupContains(g, flowPos.x + 95, flowPos.y + 36));
 
         if (hostGroup) {
           newNode = {
@@ -1068,12 +1073,12 @@ function SchemalWorkspace() {
       }
 
       setNodes((nds) => {
-        const cleared = nds.map((n) => (n.selected ? { ...n, selected: false } : n));
+        const cleared = deselectAll(nds);
         return ensureParentsBeforeChildren(
           newNode.type === 'groupNode' ? [newNode, ...cleared] : [...cleared, newNode]
         );
       });
-      setEdges((eds) => (eds.some((e) => e.selected) ? eds.map((e) => (e.selected ? { ...e, selected: false } : e)) : eds));
+      setEdges(deselectAll);
       setSelectedNodeId(newNode.id);
       setSelectedEdgeId(null);
       if (!isFullscreenRef.current) {
@@ -1139,10 +1144,12 @@ function SchemalWorkspace() {
     (_event, draggedNode, draggedNodes) => {
       const startSnap = dragStartSnapshotRef.current;
       dragStartSnapshotRef.current = null;
+      const moved = draggedNodes.length > 0 ? draggedNodes : [draggedNode];
+      const movedIds = new Set(moved.map((n) => n.id));
 
       const movedAny = Boolean(
         startSnap &&
-          (draggedNodes.length > 0 ? draggedNodes : [draggedNode]).some((dn) => {
+          moved.some((dn) => {
             const orig = startSnap.nodes.find((n) => n.id === dn.id);
             return (
               orig &&
@@ -1152,65 +1159,39 @@ function SchemalWorkspace() {
           })
       );
 
-      if (draggedNode.type === 'groupNode') {
-        if (startSnap && movedAny) {
-          pushHistory(startSnap.nodes, startSnap.edges);
+      // Con selección múltiple, cada nodo entra o sale de su zona por separado
+      const groups = nodes.filter((n) => n.type === 'groupNode');
+      const reparented = new Map<string, Pick<AppNode, 'parentId' | 'position'>>();
+      for (const dn of moved) {
+        if (dn.type === 'groupNode' || (dn.parentId && movedIds.has(dn.parentId))) continue;
+        const absPos = getAbsolutePosition(dn, nodes);
+        const size = getNodeBoxSize(dn);
+        const host = groups.find((g) =>
+          groupContains(g, absPos.x + size.width / 2, absPos.y + size.height / 2)
+        );
+        if (host && dn.parentId !== host.id) {
+          reparented.set(dn.id, {
+            parentId: host.id,
+            position: {
+              x: Math.max(12, absPos.x - host.position.x),
+              y: Math.max(44, absPos.y - host.position.y),
+            },
+          });
+        } else if (!host && dn.parentId) {
+          reparented.set(dn.id, { parentId: undefined, position: absPos });
         }
-        return;
       }
 
-      const groups = nodes.filter((n) => n.type === 'groupNode');
-      const absPos = getAbsolutePosition(draggedNode, nodes);
-      const { width: nodeW, height: nodeH } = getNodeBoxSize(draggedNode);
-      const centerX = absPos.x + nodeW / 2;
-      const centerY = absPos.y + nodeH / 2;
-
-      const targetGroup = groups.find((g) => {
-        const { width, height } = getNodeBoxSize(g);
-        return (
-          centerX >= g.position.x &&
-          centerX <= g.position.x + width &&
-          centerY >= g.position.y &&
-          centerY <= g.position.y + height
-        );
-      });
-
-      const willAttach = Boolean(targetGroup && draggedNode.parentId !== targetGroup.id);
-      const willDetach = Boolean(!targetGroup && draggedNode.parentId);
-
-      if (startSnap && (movedAny || willAttach || willDetach)) {
+      if (startSnap && (movedAny || reparented.size > 0)) {
         pushHistory(startSnap.nodes, startSnap.edges);
       }
-
-      if (willAttach && targetGroup) {
-        setNodes((currentNodes) =>
+      if (reparented.size > 0) {
+        setNodes((nds) =>
           ensureParentsBeforeChildren(
-            currentNodes.map((n) =>
-              n.id === draggedNode.id
-                ? {
-                    ...n,
-                    parentId: targetGroup.id,
-                    extent: undefined,
-                    position: {
-                      x: Math.max(12, absPos.x - targetGroup.position.x),
-                      y: Math.max(44, absPos.y - targetGroup.position.y),
-                    },
-                  }
-                : n
-            )
-          )
-        );
-      } else if (willDetach) {
-        setNodes((currentNodes) =>
-          currentNodes.map((n) =>
-            n.id === draggedNode.id
-              ? {
-                  ...n,
-                  parentId: undefined,
-                  extent: undefined,
-                  position: absPos,
-                }
-              : n
+            nds.map((n) => {
+              const change = reparented.get(n.id);
+              return change ? ({ ...n, ...change, extent: undefined } as AppNode) : n;
+            })
           )
         );
       }
@@ -1240,6 +1221,22 @@ function SchemalWorkspace() {
         ) {
           pushHistory(snap.nodes, snap.edges);
         }
+      }
+
+      // Mover con las flechas no pasa por onNodeDragStart: agrupar la ráfaga en un paso de Undo
+      const isKeyboardMove =
+        !dragStartSnapshotRef.current &&
+        changes.some((c) => c.type === 'position' && c.dragging === false);
+      if (isKeyboardMove) {
+        const now = Date.now();
+        if (
+          lastTextHistoryKeyRef.current !== 'keyboard-move' ||
+          now - lastTextHistoryAtRef.current > 650
+        ) {
+          pushHistory(nodesRef.current, edgesRef.current);
+        }
+        lastTextHistoryAtRef.current = now;
+        lastTextHistoryKeyRef.current = 'keyboard-move';
       }
 
       const removedIds = changes.filter((c) => c.type === 'remove').map((c) => c.id);
@@ -1285,6 +1282,20 @@ function SchemalWorkspace() {
       selectedNodeId,
       setNodes,
     ]
+  );
+
+  // React Flow borra también los hijos de una zona eliminada con el teclado. Igual que el botón
+  // "Eliminar Zona (conserva nodos)", borrar solo lo que el usuario seleccionó.
+  const handleBeforeDelete = useCallback(
+    async ({ nodes: delNodes, edges: delEdges }: { nodes: AppNode[]; edges: AppEdge[] }) => {
+      const keptNodes = delNodes.filter((n) => n.selected);
+      const ids = new Set(keptNodes.map((n) => n.id));
+      return {
+        nodes: keptNodes,
+        edges: delEdges.filter((e) => e.selected || ids.has(e.source) || ids.has(e.target)),
+      };
+    },
+    []
   );
 
   const handleEdgesChange = useCallback(
@@ -1348,10 +1359,7 @@ function SchemalWorkspace() {
             ? {
                 ...e,
                 data: {
-                  direction: 'forward',
-                  speed: 'normal',
-                  color: '#2563eb',
-                  pathType: 'smoothstep',
+                  ...DEFAULT_EDGE_DATA,
                   ...e.data,
                   ...patch,
                 },
@@ -1410,11 +1418,11 @@ function SchemalWorkspace() {
       };
       setNodes((nds) =>
         ensureParentsBeforeChildren([
-          ...nds.map((n) => (n.selected ? { ...n, selected: false } : n)),
+          ...deselectAll(nds),
           copy,
         ])
       );
-      setEdges((eds) => (eds.some((e) => e.selected) ? eds.map((e) => (e.selected ? { ...e, selected: false } : e)) : eds));
+      setEdges(deselectAll);
       setSelectedNodeId(copy.id);
       setSelectedEdgeId(null);
     },
@@ -1465,32 +1473,18 @@ function SchemalWorkspace() {
     async (template: ArchitectureTemplate) => {
       await flushCurrentProject();
       const newProj = createProjectFromTemplate(template);
-      try {
-        await saveProject(newProj);
-        const list = await listProjects();
-        setProjects(list);
-      } catch (err) {
-        console.warn('No se pudo guardar la plantilla en IndexedDB; cargando en memoria.', err);
-        setProjects((prev) => [newProj, ...prev]);
-      }
+      await storeProjects([newProj]);
       loadProjectIntoCanvas(newProj);
     },
-    [flushCurrentProject, loadProjectIntoCanvas]
+    [flushCurrentProject, loadProjectIntoCanvas, storeProjects]
   );
 
   const handleCreateBlank = useCallback(async () => {
     await flushCurrentProject();
     const newProj = createBlankProject(`Arquitectura ${projects.length + 1}`);
-    try {
-      await saveProject(newProj);
-      const list = await listProjects();
-      setProjects(list);
-    } catch (err) {
-      console.warn('No se pudo guardar el proyecto en blanco en IndexedDB; cargando en memoria.', err);
-      setProjects((prev) => [newProj, ...prev]);
-    }
+    await storeProjects([newProj]);
     loadProjectIntoCanvas(newProj);
-  }, [flushCurrentProject, loadProjectIntoCanvas, projects.length]);
+  }, [flushCurrentProject, loadProjectIntoCanvas, projects.length, storeProjects]);
 
   const handleSelectProject = useCallback(
     async (id: string) => {
@@ -1526,16 +1520,10 @@ function SchemalWorkspace() {
         nodes: sanitizeNodes(proj.nodes),
         edges: sanitizeEdges(proj.edges),
       };
-      try {
-        await saveProject(copy);
-        setProjects(await listProjects());
-      } catch (err) {
-        console.warn('No se pudo guardar el duplicado en IndexedDB; cargando en memoria.', err);
-        setProjects((prev) => [copy, ...prev]);
-      }
+      await storeProjects([copy]);
       loadProjectIntoCanvas(copy);
     },
-    [flushCurrentProject, loadProjectIntoCanvas]
+    [flushCurrentProject, loadProjectIntoCanvas, storeProjects]
   );
 
   const handleDeleteProject = useCallback(
@@ -1582,16 +1570,10 @@ function SchemalWorkspace() {
         nodes: sanitizeNodes(proj.nodes),
         edges: sanitizeEdges(proj.edges),
       };
-      try {
-        await saveProject(cleanProj);
-        setProjects(await listProjects());
-      } catch (err) {
-        console.warn('No se pudo guardar el proyecto importado en IndexedDB; cargando en memoria.', err);
-        setProjects((prev) => [cleanProj, ...prev]);
-      }
+      await storeProjects([cleanProj]);
       loadProjectIntoCanvas(cleanProj);
     },
-    [flushCurrentProject, loadProjectIntoCanvas]
+    [flushCurrentProject, loadProjectIntoCanvas, storeProjects]
   );
 
   const handleImportBackup = useCallback(
@@ -1603,24 +1585,16 @@ function SchemalWorkspace() {
         nodes: sanitizeNodes(proj.nodes),
         edges: sanitizeEdges(proj.edges),
       }));
-      try {
-        for (const proj of cleanedList) {
-          await saveProject(proj);
-        }
-        setProjects(await listProjects());
-      } catch (err) {
-        console.warn('No se pudo guardar el respaldo completo en IndexedDB; cargando en memoria.', err);
-        setProjects((prev) => [...cleanedList, ...prev]);
-      }
+      await storeProjects(cleanedList);
       loadProjectIntoCanvas(cleanedList[0]);
     },
-    [flushCurrentProject, loadProjectIntoCanvas]
+    [flushCurrentProject, loadProjectIntoCanvas, storeProjects]
   );
 
   // Compute Flow Trace dimming and simulation runtime properties for display
   const trace = useMemo(
-    () => computeFlowTrace(focusNodeId, nodes, edges),
-    [focusNodeId, nodes, edges]
+    () => computeFlowTrace(focusNodeId, edges),
+    [focusNodeId, edges]
   );
 
   const displayNodes = useMemo(() => {
@@ -1652,10 +1626,7 @@ function SchemalWorkspace() {
           opacity: dimmed ? 0.14 : 1,
         },
         data: {
-          direction: 'forward',
-          speed: 'normal',
-          color: '#2563eb',
-          pathType: 'smoothstep',
+          ...DEFAULT_EDGE_DATA,
           ...e.data,
           paused: !isPlaying,
           speedMultiplier,
@@ -1848,7 +1819,7 @@ function SchemalWorkspace() {
               type="button"
               onClick={handleToggleFullscreen}
               title="Ver en Pantalla Completa"
-              className="schemal-hud absolute bottom-4 right-4 z-10 hidden sm:inline-flex items-center gap-1.5 rounded border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 px-2.5 py-1.5 text-[11px] font-medium text-neutral-600 dark:text-neutral-300 hover:border-blue-600 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+              className="schemal-hud absolute z-10 hidden sm:inline-flex items-center gap-1.5 rounded border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 px-2.5 py-1.5 text-[11px] font-medium text-neutral-600 dark:text-neutral-300 hover:border-blue-600 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
               style={{ right: 16, bottom: 174 }}
             >
               <Maximize2 className="h-3.5 w-3.5" />
@@ -1876,7 +1847,7 @@ function SchemalWorkspace() {
             </div>
           )}
 
-          {interactionMode === 'pan' && !isFullscreen && (
+          {interactionMode === 'pan' && !isFullscreen && !IS_EMBED && (
             <div className="schemal-hud absolute left-1/2 top-3 z-20 -translate-x-1/2 flex items-center gap-2.5 rounded border border-blue-600 bg-white dark:bg-neutral-950 px-3 py-1.5 text-xs text-neutral-800 dark:text-neutral-100">
               <Lock className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
               <span>Pantalla bloqueada: arrastra libremente sin mover elementos</span>
@@ -1897,6 +1868,7 @@ function SchemalWorkspace() {
               edges={displayEdges}
               onNodesChange={handleNodesChange}
               onEdgesChange={handleEdgesChange}
+              onBeforeDelete={handleBeforeDelete}
               onSelectionChange={handleSelectionChange}
               onConnect={onConnect}
               onReconnect={onReconnect}

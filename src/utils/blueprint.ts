@@ -7,6 +7,8 @@ import type {
   EdgePathStyle,
   FlowDirection,
   FlowSpeed,
+  IconKind,
+  ModuleCategory,
   NodeHealth,
 } from '../types/architecture';
 import { applyAutoLayout, type LayoutDirection } from './layout';
@@ -18,7 +20,13 @@ export interface BlueprintZone {
   label: string;
   subtitle?: string;
   color?: string;
+  x?: number;
+  y?: number;
+  width?: number;
+  height?: number;
 }
+
+export type BlueprintSide = 'top' | 'right' | 'bottom' | 'left';
 
 export interface BlueprintApp {
   id: string;
@@ -30,11 +38,20 @@ export interface BlueprintApp {
   color?: string;
   health?: NodeHealth;
   notes?: string;
+  /** Icono propio; solo hace falta cuando no es el que el catálogo asigna a `tech`. */
+  icon?: string;
+  iconKind?: IconKind;
+  category?: ModuleCategory;
+  /** Posición en el lienzo (relativa a la zona, si tiene). Sin ella se ordena automáticamente. */
+  x?: number;
+  y?: number;
 }
 
 export interface BlueprintConnection {
   from: string;
   to: string;
+  fromSide?: BlueprintSide;
+  toSide?: BlueprintSide;
   protocol?: string;
   returnProtocol?: string;
   direction?: FlowDirection;
@@ -249,6 +266,7 @@ const TECH_ALIASES: Record<string, string> = {
 
 export function resolveCatalogMatch(techQuery: string): CatalogItem | null {
   const normalized = techQuery.trim().toLowerCase();
+  if (!normalized) return null;
   const aliasId = TECH_ALIASES[normalized];
   if (aliasId) {
     return CATALOG_ITEMS.find((i) => i.id === aliasId) ?? null;
@@ -264,6 +282,12 @@ export function resolveCatalogMatch(techQuery: string): CatalogItem | null {
   );
 }
 
+const SIDES = new Set<unknown>(['top', 'right', 'bottom', 'left']);
+
+function hasPosition(item: { x?: number; y?: number }): item is { x: number; y: number } {
+  return Number.isFinite(item.x) && Number.isFinite(item.y);
+}
+
 /**
  * Builds a complete Schemal ArchProject from a lightweight, human-readable Blueprint JSON.
  */
@@ -275,15 +299,17 @@ export function buildProjectFromBlueprint(blueprint: ArchitectureBlueprint): Arc
   const layoutDir: LayoutDirection = blueprint.layout === 'TB' ? 'TB' : 'LR';
   const nodes: AppNode[] = [];
   const zoneIds = new Set<string>();
+  // Solo se respeta la distribución guardada si está completa; si falta alguna, se ordena todo.
+  const isPositioned = [...(blueprint.zones ?? []), ...blueprint.apps].every(hasPosition);
 
   for (const zone of blueprint.zones ?? []) {
-    if (!zone.id) continue;
+    if (!zone.id || zoneIds.has(zone.id)) continue;
     zoneIds.add(zone.id);
     nodes.push({
       id: zone.id,
       type: 'groupNode',
-      position: { x: 0, y: 0 },
-      style: { width: 420, height: 280 },
+      position: hasPosition(zone) ? { x: zone.x, y: zone.y } : { x: 0, y: 0 },
+      style: { width: zone.width || 420, height: zone.height || 280 },
       zIndex: -1,
       data: {
         label: zone.label || zone.id,
@@ -296,20 +322,21 @@ export function buildProjectFromBlueprint(blueprint: ArchitectureBlueprint): Arc
 
   const appIds = new Set<string>();
   for (const app of blueprint.apps) {
-    if (!app.id) continue;
+    if (!app.id || appIds.has(app.id) || zoneIds.has(app.id)) continue;
     appIds.add(app.id);
-    const match = resolveCatalogMatch(app.tech || app.label || 'server');
+    const match = resolveCatalogMatch(app.tech || app.label || '');
+    const position = hasPosition(app) ? { x: app.x, y: app.y } : { x: 0, y: 0 };
     const hasParent = Boolean(app.zone && zoneIds.has(app.zone));
 
-    if (match?.nodeType === 'flowchartNode') {
+    if (match?.nodeType === 'flowchartNode' && !app.icon) {
       nodes.push({
         id: app.id,
         type: 'flowchartNode',
-        position: { x: 0, y: 0 },
+        position,
         ...(hasParent ? { parentId: app.zone } : {}),
         data: {
-          label: app.label || match.defaultLabel || app.id,
-          subtitle: app.subtitle || match.defaultSubtitle,
+          label: app.label ?? match.defaultLabel,
+          subtitle: app.subtitle ?? match.defaultSubtitle,
           techName: match.techName,
           shape: match.flowchartShape ?? 'process',
           category: match.category,
@@ -321,15 +348,15 @@ export function buildProjectFromBlueprint(blueprint: ArchitectureBlueprint): Arc
       nodes.push({
         id: app.id,
         type: 'techNode',
-        position: { x: 0, y: 0 },
+        position,
         ...(hasParent ? { parentId: app.zone } : {}),
         data: {
-          label: app.label || match?.defaultLabel || app.id,
-          subtitle: app.subtitle || match?.defaultSubtitle || app.tech,
-          techName: match?.techName || app.tech || 'Servicio',
-          category: match?.category || 'backend',
-          iconKind: match?.iconKind || 'generic',
-          iconKey: match?.iconKey || 'server',
+          label: app.label ?? match?.defaultLabel ?? app.id,
+          subtitle: app.subtitle ?? match?.defaultSubtitle ?? app.tech,
+          techName: (app.icon ? app.tech : match?.techName) || app.tech || 'Servicio',
+          category: app.category || match?.category || 'backend',
+          iconKind: app.icon ? app.iconKind || 'generic' : match?.iconKind || 'generic',
+          iconKey: app.icon || match?.iconKey || 'server',
           color: app.color || match?.color || '#2563eb',
           health: app.health || 'healthy',
           // port: '' en el blueprint suprime el puerto por defecto del catálogo
@@ -349,11 +376,12 @@ export function buildProjectFromBlueprint(blueprint: ArchitectureBlueprint): Arc
       id: `eb_${index + 1}_${Date.now().toString(36)}`,
       source: conn.from,
       target: conn.to,
-      sourceHandle: layoutDir === 'TB' ? 'bottom' : 'right',
-      targetHandle: layoutDir === 'TB' ? 'top' : 'left',
+      sourceHandle: SIDES.has(conn.fromSide) ? conn.fromSide : layoutDir === 'TB' ? 'bottom' : 'right',
+      targetHandle: SIDES.has(conn.toSide) ? conn.toSide : layoutDir === 'TB' ? 'top' : 'left',
       type: 'animatedFlow',
       data: {
-        label: conn.protocol || 'REST',
+        // protocol: '' deja la conexión sin etiqueta
+        label: conn.protocol ?? 'REST',
         ...(conn.returnProtocol ? { returnLabel: conn.returnProtocol } : {}),
         direction: conn.direction || 'forward',
         speed: conn.speed || 'normal',
@@ -378,7 +406,6 @@ export function buildProjectFromBlueprint(blueprint: ArchitectureBlueprint): Arc
     });
   });
 
-  const laidOutNodes = applyAutoLayout(nodes, edges, layoutDir);
   const now = Date.now();
 
   return {
@@ -387,13 +414,14 @@ export function buildProjectFromBlueprint(blueprint: ArchitectureBlueprint): Arc
     description: blueprint.description || 'Generada desde manifiesto JSON de aplicaciones',
     createdAt: now,
     updatedAt: now,
-    nodes: laidOutNodes,
+    nodes: isPositioned ? nodes : applyAutoLayout(nodes, edges, layoutDir),
     edges,
   };
 }
 
 /**
  * Exports any active Schemal project back into a concise, shareable Blueprint JSON.
+ * Solo escribe lo que buildProjectFromBlueprint no podría deducir por sí mismo.
  */
 export function projectToBlueprint(project: ArchProject): ArchitectureBlueprint {
   const zones: BlueprintZone[] = project.nodes
@@ -403,34 +431,52 @@ export function projectToBlueprint(project: ArchProject): ArchitectureBlueprint 
       label: g.data.label,
       ...(g.data.subtitle ? { subtitle: g.data.subtitle } : {}),
       color: g.data.color,
+      x: Math.round(g.position.x),
+      y: Math.round(g.position.y),
+      width: Math.round(Number(g.width ?? g.style?.width ?? g.measured?.width ?? 420)),
+      height: Math.round(Number(g.height ?? g.style?.height ?? g.measured?.height ?? 280)),
     }));
 
   const apps: BlueprintApp[] = project.nodes
     .filter((n) => n.type === 'techNode' || n.type === 'flowchartNode')
-    .map((n) => ({
-      id: n.id,
-      tech: n.data.techName,
-      label: n.data.label,
-      ...(n.data.subtitle ? { subtitle: n.data.subtitle } : {}),
-      ...(n.type === 'techNode' && n.data.port ? { port: n.data.port } : {}),
-      ...(n.parentId ? { zone: n.parentId } : {}),
-      color: n.data.color,
-      ...(n.type === 'techNode' && n.data.health !== 'healthy' ? { health: n.data.health } : {}),
-      ...(n.data.notes ? { notes: n.data.notes } : {}),
-    }));
+    .map((n) => {
+      const match = resolveCatalogMatch(n.data.techName);
+      const needsIcon =
+        n.type === 'techNode' &&
+        (match?.techName !== n.data.techName || match.iconKey !== n.data.iconKey);
+      const port = n.type === 'techNode' ? n.data.port || '' : '';
+      return {
+        id: n.id,
+        tech: n.data.techName,
+        label: n.data.label,
+        ...(n.data.subtitle || match?.defaultSubtitle ? { subtitle: n.data.subtitle ?? '' } : {}),
+        ...(port || (n.type === 'techNode' && match?.defaultPort) ? { port } : {}),
+        ...(n.parentId ? { zone: n.parentId } : {}),
+        color: n.data.color,
+        ...(n.type === 'techNode' && n.data.health !== 'healthy' ? { health: n.data.health } : {}),
+        ...(n.data.notes ? { notes: n.data.notes } : {}),
+        ...(n.type === 'techNode' && needsIcon
+          ? { icon: n.data.iconKey, iconKind: n.data.iconKind, category: n.data.category }
+          : {}),
+        x: Math.round(n.position.x),
+        y: Math.round(n.position.y),
+      };
+    });
 
   const connections: BlueprintConnection[] = project.edges.map((e) => ({
     from: e.source,
     to: e.target,
-    ...(e.data?.label ? { protocol: e.data.label } : {}),
+    ...(SIDES.has(e.sourceHandle) ? { fromSide: e.sourceHandle as BlueprintSide } : {}),
+    ...(SIDES.has(e.targetHandle) ? { toSide: e.targetHandle as BlueprintSide } : {}),
+    protocol: e.data?.label ?? '',
     ...(e.data?.direction === 'bidirectional' && e.data?.returnLabel
       ? { returnProtocol: e.data.returnLabel }
       : {}),
     direction: e.data?.direction ?? 'forward',
     ...(e.data?.speed && e.data.speed !== 'normal' ? { speed: e.data.speed } : {}),
-    ...(e.data?.color ? { color: e.data.color } : {}),
-    ...(e.data?.direction === 'bidirectional' && e.data?.returnColor
-      ? { returnColor: e.data.returnColor }
+    color: e.data?.color ?? '#2563eb',
+    ...(e.data?.direction === 'bidirectional'
+      ? { returnColor: e.data.returnColor ?? '#525252' }
       : {}),
     ...(e.data?.dashed ? { dashed: true } : {}),
     ...(e.data?.pathType && e.data.pathType !== 'smoothstep' ? { pathType: e.data.pathType } : {}),

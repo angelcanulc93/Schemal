@@ -5,12 +5,13 @@ import {
   getBezierPath,
   getSmoothStepPath,
   getStraightPath,
-  useNodes,
   useReactFlow,
+  useStore,
+  type ReactFlowState,
   type EdgeProps,
 } from '@xyflow/react';
 import { ArrowLeftRight, ArrowRight, Ban } from 'lucide-react';
-import type { AppEdge, AppNode, EdgeWaypoint, FlowSpeed } from '../../types/architecture';
+import type { AppEdge, AppNode, EdgeWaypoint, FlowSpeed, NodeHealth } from '../../types/architecture';
 import { useEdgeEditing } from '../../context/EdgeEditingContext';
 import {
   buildWaypointPath,
@@ -41,6 +42,11 @@ function getDurationValue(speed: FlowSpeed | undefined, multiplier = 1): number 
   return Math.max(0.45, base / Math.max(0.25, multiplier));
 }
 
+function getNodeHealth(state: ReactFlowState, nodeId: string): NodeHealth {
+  const node = state.nodeLookup.get(nodeId) as AppNode | undefined;
+  return node?.type === 'techNode' ? node.data.health : 'healthy';
+}
+
 export const AnimatedFlowEdge = memo(function AnimatedFlowEdge({
   id,
   source,
@@ -55,7 +61,10 @@ export const AnimatedFlowEdge = memo(function AnimatedFlowEdge({
   style,
   selected,
 }: EdgeProps<AppEdge>) {
-  const nodes = useNodes<AppNode>();
+  // Suscribirse solo a la salud de los extremos: con useNodes() cada arista se
+  // volvía a renderizar al mover cualquier nodo del diagrama.
+  const sourceHealth = useStore((s) => getNodeHealth(s, source));
+  const targetHealth = useStore((s) => getNodeHealth(s, target));
   const { screenToFlowPosition } = useReactFlow();
   const {
     previewWaypoints,
@@ -67,7 +76,6 @@ export const AnimatedFlowEdge = memo(function AnimatedFlowEdge({
   } = useEdgeEditing();
 
   const pathRef = useRef<SVGPathElement | null>(null);
-  const draggingRef = useRef(false);
   const dragCleanupRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
@@ -76,11 +84,6 @@ export const AnimatedFlowEdge = memo(function AnimatedFlowEdge({
     };
   }, []);
 
-  const sourceNode = nodes.find((n) => n.id === source);
-  const targetNode = nodes.find((n) => n.id === target);
-
-  const sourceHealth = sourceNode?.type === 'techNode' ? sourceNode.data.health : 'healthy';
-  const targetHealth = targetNode?.type === 'techNode' ? targetNode.data.health : 'healthy';
   const isBlocked = sourceHealth === 'down' || targetHealth === 'down';
   const isDegraded = !isBlocked && (sourceHealth === 'warning' || targetHealth === 'warning');
 
@@ -186,7 +189,6 @@ export const AnimatedFlowEdge = memo(function AnimatedFlowEdge({
       e.stopPropagation();
       e.preventDefault();
 
-      draggingRef.current = true;
       beginEdgeHistory();
       let workingWaypoints = [...initialWaypoints];
       const startClient = { x: e.clientX, y: e.clientY };
@@ -224,7 +226,6 @@ export const AnimatedFlowEdge = memo(function AnimatedFlowEdge({
         window.removeEventListener('pointerup', finishDrag);
         window.removeEventListener('pointercancel', finishDrag);
         dragCleanupRef.current = null;
-        draggingRef.current = false;
         commitEdgeHistory(hasMoved);
       };
 
@@ -233,7 +234,6 @@ export const AnimatedFlowEdge = memo(function AnimatedFlowEdge({
         window.removeEventListener('pointermove', handlePointerMove);
         window.removeEventListener('pointerup', finishDrag);
         window.removeEventListener('pointercancel', finishDrag);
-        draggingRef.current = false;
       };
 
       window.addEventListener('pointermove', handlePointerMove);

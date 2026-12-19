@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CATALOG_ITEMS, MODULE_CATEGORIES } from '../../data/catalog';
 import { ARCHITECTURE_TEMPLATES, createProjectFromTemplate } from '../../data/templates';
-import type { AppEdge, AppNode } from '../../types/architecture';
+import type { AppEdge } from '../../types/architecture';
 import { generateMermaidCode } from '../exportDiagram';
 import { computeFlowTrace } from '../flowTrace';
 import { applyAutoLayout } from '../layout';
@@ -28,65 +28,6 @@ import {
 
 describe('Schemal core utilities', () => {
   it('traces upstream and downstream nodes for Flow Focus including bidirectional edges', () => {
-    const nodes: AppNode[] = [
-      {
-        id: 'n1',
-        type: 'techNode',
-        position: { x: 0, y: 0 },
-        data: {
-          label: 'Client',
-          techName: 'Client',
-          category: 'clients',
-          iconKind: 'generic',
-          iconKey: 'globe',
-          color: '#38bdf8',
-          health: 'healthy',
-        },
-      },
-      {
-        id: 'n2',
-        type: 'techNode',
-        position: { x: 200, y: 0 },
-        data: {
-          label: 'API',
-          techName: 'API',
-          category: 'backend',
-          iconKind: 'generic',
-          iconKey: 'server',
-          color: '#22c55e',
-          health: 'healthy',
-        },
-      },
-      {
-        id: 'n3',
-        type: 'techNode',
-        position: { x: 400, y: 0 },
-        data: {
-          label: 'DB',
-          techName: 'DB',
-          category: 'database',
-          iconKind: 'generic',
-          iconKey: 'database',
-          color: '#6366f1',
-          health: 'healthy',
-        },
-      },
-      {
-        id: 'n4',
-        type: 'techNode',
-        position: { x: 0, y: 300 },
-        data: {
-          label: 'Isolated',
-          techName: 'Worker',
-          category: 'backend',
-          iconKind: 'generic',
-          iconKey: 'cpu',
-          color: '#94a3b8',
-          health: 'healthy',
-        },
-      },
-    ];
-
     const edges: AppEdge[] = [
       {
         id: 'e1',
@@ -104,7 +45,7 @@ describe('Schemal core utilities', () => {
       },
     ];
 
-    const trace = computeFlowTrace('n2', nodes, edges);
+    const trace = computeFlowTrace('n2', edges);
     expect(trace).not.toBeNull();
     expect(trace?.nodeIds.has('n1')).toBe(true);
     expect(trace?.nodeIds.has('n2')).toBe(true);

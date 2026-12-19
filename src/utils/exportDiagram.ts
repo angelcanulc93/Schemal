@@ -3,11 +3,12 @@ import { GIFEncoder, applyPalette, quantize } from 'gifenc';
 import { toCanvas, toSvg } from 'html-to-image';
 import type { AppEdge, AppNode, FlowSpeed } from '../types/architecture';
 
-export type ExportFormat = 'png' | 'jpeg' | 'svg' | 'gif' | 'json' | 'mermaid';
 export type ExportCaptureMode = 'full' | 'viewport';
 
 function sanitizeMermaidId(id: string): string {
-  return id.replace(/[^a-zA-Z0-9_]/g, '_');
+  const clean = id.replace(/[^a-zA-Z0-9_]/g, '_');
+  // "end" es palabra reservada en Mermaid y rompe el diagrama si se usa como id.
+  return /^end$/i.test(clean) ? `${clean}_` : clean;
 }
 
 function escapeMermaidText(text: string): string {
@@ -97,6 +98,37 @@ export function generateMermaidCode(nodes: AppNode[], edges: AppEdge[]): string 
   }
 
   return lines.join('\n');
+}
+
+/** Convierte un nombre de proyecto en nombre de archivo ("Básica" → "basica"). */
+export function slugifyFilename(name: string, fallback: string): string {
+  return (
+    name
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || fallback
+  );
+}
+
+/** Copia texto al portapapeles, con respaldo para contextos sin navigator.clipboard. */
+export async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch (err) {
+    console.warn('Fallo en navigator.clipboard; usando respaldo:', err);
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.appendChild(area);
+    area.select();
+    const copied = document.execCommand('copy');
+    document.body.removeChild(area);
+    return copied;
+  }
 }
 
 export function triggerDownload(urlOrBlob: string | Blob, filename: string): void {

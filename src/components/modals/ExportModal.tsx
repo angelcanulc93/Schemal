@@ -15,9 +15,11 @@ import {
 } from 'lucide-react';
 import type { ArchProject } from '../../types/architecture';
 import {
+  copyText,
   exportAnimatedGif,
   exportStaticDiagram,
   generateMermaidCode,
+  slugifyFilename,
   triggerDownload,
   type ExportCaptureMode,
 } from '../../utils/exportDiagram';
@@ -71,11 +73,7 @@ export function ExportModal({
 
   if (!open) return null;
 
-  const slug =
-    project.name
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/gi, '-')
-      .replace(/^-|-$/g, '') || 'schemal-diagram';
+  const slug = slugifyFilename(project.name, 'schemal-diagram');
 
   const bgColor =
     fitBackground === 'dark'
@@ -178,26 +176,11 @@ export function ExportModal({
 
   const handleCopyMermaid = async () => {
     setErrorMsg(null);
-    try {
-      await navigator.clipboard.writeText(mermaidCode);
+    if (await copyText(mermaidCode)) {
       setCopiedMermaid(true);
       setTimeout(() => setCopiedMermaid(false), 1800);
-    } catch (err) {
-      console.warn('Fallo en navigator.clipboard; usando respaldo:', err);
-      const area = document.createElement('textarea');
-      area.value = mermaidCode;
-      area.style.position = 'fixed';
-      area.style.opacity = '0';
-      document.body.appendChild(area);
-      area.select();
-      const copied = document.execCommand('copy');
-      document.body.removeChild(area);
-      if (copied) {
-        setCopiedMermaid(true);
-        setTimeout(() => setCopiedMermaid(false), 1800);
-      } else {
-        setErrorMsg('No se pudo copiar al portapapeles en este navegador.');
-      }
+    } else {
+      setErrorMsg('No se pudo copiar al portapapeles en este navegador.');
     }
   };
 

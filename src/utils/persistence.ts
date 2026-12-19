@@ -31,6 +31,10 @@ function getDB(): Promise<IDBPDatabase<SchemalDB>> {
           db.createObjectStore('meta', { keyPath: 'key' });
         }
       },
+    }).catch((err) => {
+      // No dejar en caché un fallo puntual: el siguiente guardado debe poder reintentar.
+      dbPromise = null;
+      throw err;
     });
   }
   return dbPromise;
@@ -40,11 +44,6 @@ export async function listProjects(): Promise<ArchProject[]> {
   const db = await getDB();
   const all = await db.getAllFromIndex('projects', 'by-updated');
   return all.reverse();
-}
-
-export async function getProject(id: string): Promise<ArchProject | undefined> {
-  const db = await getDB();
-  return db.get('projects', id);
 }
 
 export async function saveProject(project: ArchProject): Promise<void> {
@@ -83,6 +82,46 @@ export function serializeProjectJson(project: ArchProject): string {
   );
 }
 
+const NODE_TYPES = new Set<unknown>(['techNode', 'groupNode', 'flowchartNode']);
+
+/**
+ * Descarta nodos y conexiones corruptos de un JSON externo: uno solo sin posición
+ * rompería el lienzo y además quedaría guardado en IndexedDB.
+ */
+function normalizeGraph(rawNodes: unknown[], rawEdges: unknown[]): { nodes: AppNode[]; edges: AppEdge[] } {
+  const ids = new Set<string>();
+  const valid = (rawNodes as Array<AppNode | null>).filter((n): n is AppNode => {
+    const ok =
+      typeof n?.id === 'string' &&
+      !ids.has(n.id) &&
+      NODE_TYPES.has(n.type) &&
+      Number.isFinite(n.position?.x) &&
+      Number.isFinite(n.position?.y) &&
+      Boolean(n.data) &&
+      typeof n.data === 'object';
+    if (ok) ids.add(n.id);
+    return ok;
+  });
+  if (rawNodes.length > 0 && valid.length === 0) {
+    throw new Error('El archivo no contiene nodos válidos de Schemal.');
+  }
+
+  const groupIds = new Set(valid.filter((n) => n.type === 'groupNode').map((n) => n.id));
+  const nodes = valid.map((n) =>
+    n.parentId && !groupIds.has(n.parentId) ? { ...n, parentId: undefined } : n
+  );
+
+  const edgeIds = new Set<string>();
+  const edges = (rawEdges as Array<AppEdge | null>).filter((e): e is AppEdge => {
+    const ok =
+      typeof e?.id === 'string' && !edgeIds.has(e.id) && ids.has(e.source) && ids.has(e.target);
+    if (ok) edgeIds.add(e.id);
+    return ok;
+  });
+
+  return { nodes, edges };
+}
+
 export function parseProjectJson(raw: string): ArchProject {
   const parsed = JSON.parse(raw) as unknown;
   if (!parsed || typeof parsed !== 'object') {
@@ -105,8 +144,7 @@ export function parseProjectJson(raw: string): ArchProject {
     description: typeof candidate.description === 'string' ? candidate.description : '',
     createdAt: typeof candidate.createdAt === 'number' ? candidate.createdAt : now,
     updatedAt: now,
-    nodes: candidate.nodes as AppNode[],
-    edges: candidate.edges as AppEdge[],
+    ...normalizeGraph(candidate.nodes, candidate.edges),
   };
 }
 
@@ -154,8 +192,7 @@ export function tryParseProjectsBackupJson(raw: string): ArchProject[] | null {
       description: typeof candidate.description === 'string' ? candidate.description : '',
       createdAt: typeof candidate.createdAt === 'number' ? candidate.createdAt : now,
       updatedAt: now,
-      nodes: candidate.nodes as AppNode[],
-      edges: candidate.edges as AppEdge[],
+      ...normalizeGraph(candidate.nodes, candidate.edges),
     });
   });
 

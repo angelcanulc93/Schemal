@@ -20,7 +20,7 @@ import {
   parseAnyJsonToProject,
   projectToBlueprint,
 } from '../../utils/blueprint';
-import { triggerDownload } from '../../utils/exportDiagram';
+import { copyText, slugifyFilename, triggerDownload } from '../../utils/exportDiagram';
 import {
   analyzeSolutionFiles,
   isSupportedSolutionFile,
@@ -286,34 +286,15 @@ export function ShareBlueprintModal({
 
   const handleCopy = async (text: string, key: 'json' | 'link') => {
     setErrorMsg(null);
-    try {
-      await navigator.clipboard.writeText(text);
+    if (await copyText(text)) {
       setCopiedKey(key);
       setTimeout(() => setCopiedKey((prev) => (prev === key ? null : prev)), 1800);
-    } catch (err) {
-      console.warn('Fallo en navigator.clipboard; usando respaldo:', err);
-      const area = document.createElement('textarea');
-      area.value = text;
-      area.style.position = 'fixed';
-      area.style.opacity = '0';
-      document.body.appendChild(area);
-      area.select();
-      const copied = document.execCommand('copy');
-      document.body.removeChild(area);
-      if (copied) {
-        setCopiedKey(key);
-        setTimeout(() => setCopiedKey((prev) => (prev === key ? null : prev)), 1800);
-      } else {
-        setErrorMsg('No se pudo copiar al portapapeles en este navegador.');
-      }
+    } else {
+      setErrorMsg('No se pudo copiar al portapapeles en este navegador.');
     }
   };
 
-  const slug =
-    project.name
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/gi, '-')
-      .replace(/^-|-$/g, '') || 'arquitectura';
+  const slug = slugifyFilename(project.name, 'arquitectura');
 
   return (
     <div

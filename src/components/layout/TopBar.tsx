@@ -25,7 +25,7 @@ import type { LayoutDirection } from '../../utils/layout';
 interface TopBarProps {
   projectName: string;
   onRenameProject: (name: string) => void;
-  saveStatus: 'saved' | 'saving';
+  saveStatus: 'saved' | 'saving' | 'error';
   canUndo: boolean;
   canRedo: boolean;
   onUndo: () => void;
@@ -95,7 +95,7 @@ export function TopBar({
       onScroll={() => {
         if (templatesOpen) setTemplatesOpen(false);
       }}
-      className="relative z-30 flex h-13 shrink-0 items-center justify-between gap-2 border-b border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 px-3 py-2 overflow-x-auto"
+      className="relative z-30 flex shrink-0 items-center justify-between gap-2 border-b border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 px-3 py-2 overflow-x-auto"
     >
       {/* Left: Brand + Project Name + Save State */}
       <div className="flex items-center gap-2 min-w-0 flex-1 max-w-[260px]">
@@ -116,9 +116,19 @@ export function TopBar({
           className="min-w-[80px] w-full truncate rounded border border-transparent bg-transparent px-1.5 py-1 text-xs font-medium text-neutral-800 dark:text-neutral-100 hover:border-neutral-200 dark:hover:border-neutral-800 focus:border-blue-600 focus:bg-white dark:focus:bg-neutral-900 focus:outline-none"
         />
 
-        <span className="hidden 2xl:inline shrink-0 text-[11px] font-mono text-neutral-400 dark:text-neutral-500">
-          {saveStatus === 'saving' ? 'Guardando...' : 'Guardado'}
-        </span>
+        {saveStatus === 'error' ? (
+          <span
+            role="alert"
+            title="El navegador no pudo guardar los cambios. Exporta el diagrama en JSON para no perderlo."
+            className="shrink-0 text-[11px] font-medium text-rose-600 dark:text-rose-400"
+          >
+            Sin guardar
+          </span>
+        ) : (
+          <span className="hidden 2xl:inline shrink-0 text-[11px] font-mono text-neutral-400 dark:text-neutral-500">
+            {saveStatus === 'saving' ? 'Guardando...' : 'Guardado'}
+          </span>
+        )}
       </div>
 
       {/* Center: Canvas controls */}

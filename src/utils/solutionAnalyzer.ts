@@ -45,20 +45,25 @@ const SUPPORTED_MANIFEST_NAMES = new Set([
   'compose.yaml',
 ]);
 
+// Dependencias de terceros y salidas de compilación: no son servicios del proyecto.
+const IGNORED_DIRS = new Set([
+  'node_modules',
+  '.git',
+  'dist',
+  'build',
+  'bin',
+  'obj',
+  'vendor',
+  'venv',
+  '.venv',
+  'target',
+  '.next',
+]);
+
 export function isSupportedSolutionFile(pathOrName: string): boolean {
-  const normalized = pathOrName.replace(/\\/g, '/').toLowerCase();
-  if (
-    normalized.includes('/node_modules/') ||
-    normalized.startsWith('node_modules/') ||
-    normalized.includes('/.git/') ||
-    normalized.includes('/dist/') ||
-    normalized.includes('/build/') ||
-    normalized.includes('/bin/') ||
-    normalized.includes('/obj/')
-  ) {
-    return false;
-  }
-  const base = normalized.split('/').pop() ?? '';
+  const segments = pathOrName.replace(/\\/g, '/').toLowerCase().split('/');
+  const base = segments.pop() ?? '';
+  if (segments.some((dir) => IGNORED_DIRS.has(dir))) return false;
   if (base.endsWith('.csproj')) return true;
   return SUPPORTED_MANIFEST_NAMES.has(base);
 }
@@ -768,7 +773,13 @@ function parseDockerCompose(content: string): ComposeParsed {
     if (trimmed.startsWith('image:')) {
       currentService.image = trimmed.slice('image:'.length).trim().replace(/["']/g, '');
     } else if (trimmed.startsWith('depends_on:')) {
-      inDependsOn = true;
+      const inline = trimmed.match(/^depends_on:\s*\[(.*)\]/);
+      if (inline) {
+        currentService.dependsOn.push(
+          ...inline[1].split(',').map((d) => d.trim().replace(/["']/g, '')).filter(Boolean)
+        );
+      }
+      inDependsOn = !inline;
       inPorts = false;
     } else if (trimmed.startsWith('ports:')) {
       inPorts = true;
@@ -780,8 +791,10 @@ function parseDockerCompose(content: string): ComposeParsed {
       currentService.dependsOn.push(trimmed.slice(0, -1).trim());
     } else if (inPorts && trimmed.startsWith('-') && !currentService.port) {
       const portRaw = trimmed.slice(1).trim().replace(/["']/g, '');
-      const hostPort = portRaw.split(':')[0];
-      if (hostPort && /^\d+$/.test(hostPort)) currentService.port = hostPort;
+      // "puerto", "host:contenedor" o "ip:host:contenedor"
+      const parts = portRaw.split(':');
+      const hostPort = parts[Math.max(0, parts.length - 2)];
+      if (/^\d+$/.test(hostPort)) currentService.port = hostPort;
     }
   }
 
@@ -888,9 +901,6 @@ export function analyzeSolutionFiles(files: SolutionFileInput[]): SolutionAnalys
   const connections: BlueprintConnection[] = [];
   const allDetectedLibs = new Set<string>();
   const addedAppIds = new Set<string>();
-
-  const hasFrontends = services.some((s) => s.role === 'frontend' || s.role === 'fullstack');
-  const hasBackends = services.some((s) => s.role === 'backend' || s.role === 'fullstack');
 
   if (services.length > 0) {
     apps.push({
@@ -1036,7 +1046,7 @@ export function analyzeSolutionFiles(files: SolutionFileInput[]): SolutionAnalys
   }
 
   const zones = [];
-  if (hasBackends || apps.some((a) => a.zone === 'zone_apps')) {
+  if (apps.some((a) => a.zone === 'zone_apps')) {
     zones.push({
       id: 'zone_apps',
       label: 'Servicios Backend & Contenedores',
@@ -1044,7 +1054,7 @@ export function analyzeSolutionFiles(files: SolutionFileInput[]): SolutionAnalys
       color: '#22c55e',
     });
   }
-  if (infraByTech.size > 0 || apps.some((a) => a.zone === 'zone_data')) {
+  if (apps.some((a) => a.zone === 'zone_data')) {
     zones.push({
       id: 'zone_data',
       label: 'Datos, Caché & Servicios Cloud',
@@ -1060,7 +1070,7 @@ export function analyzeSolutionFiles(files: SolutionFileInput[]): SolutionAnalys
     blueprint: {
       name: `Solución (${titleSuffix})`,
       description: `Generada automáticamente analizando: ${analyzedFiles.join(', ')}`,
-      layout: hasFrontends || hasBackends ? 'LR' : 'LR',
+      layout: 'LR',
       zones: zones.length > 0 ? zones : undefined,
       apps,
       connections,
